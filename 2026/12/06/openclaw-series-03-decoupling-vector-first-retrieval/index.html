@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=2">
+<meta name="theme-color" content="#222">
+<meta name="generator" content="Hexo 5.4.0">
+  <link rel="apple-touch-icon" sizes="180x180" href="/images/apple-touch-icon-next.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="/images/favicon-32x32-next.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="/images/favicon-16x16-next.png">
+  <link rel="mask-icon" href="/images/logo.svg" color="#222">
+
+<link rel="stylesheet" href="/css/main.css">
+
+
+<link rel="stylesheet" href="/lib/font-awesome/css/all.min.css">
+
+<script id="hexo-configurations">
+    var NexT = window.NexT || {};
+    var CONFIG = {"hostname":"example.com","root":"/","scheme":"Pisces","version":"7.8.0","exturl":false,"sidebar":{"position":"left","display":"always","padding":18,"offset":12,"onmobile":false},"copycode":{"enable":false,"show_result":false,"style":null},"back2top":{"enable":true,"sidebar":false,"scrollpercent":true},"bookmark":{"enable":false,"color":"#222","save":"auto"},"fancybox":false,"mediumzoom":false,"lazyload":false,"pangu":false,"comments":{"style":"tabs","active":null,"storage":true,"lazyload":false,"nav":null},"algolia":{"hits":{"per_page":10},"labels":{"input_placeholder":"Search for Posts","hits_empty":"We didn't find any results for the search: ${query}","hits_stats":"${hits} results found in ${time} ms"}},"localsearch":{"enable":true,"trigger":"auto","top_n_per_article":1,"unescape":false,"preload":false},"motion":{"enable":true,"async":false,"transition":{"post_block":"fadeIn","post_header":"slideDownIn","post_body":"slideDownIn","coll_header":"slideLeftIn","sidebar":"slideUpIn"}},"path":"search.xml"};
+  </script>
+
+  <meta name="description" content="OpenClaw 本地知識儲存與 RAG 演進研究系列  模型能力演進如何促成 RAG 向 Agent Runtime 轉向 OpenClaw 的本地知識儲存為什麼偏離早期 RAG 發展路線 （本篇） OpenClaw 如何擺脫早期 RAG 的向量優先檢索依賴（技術拆解）   本篇為延伸技術拆解筆記，聚焦於 OpenClaw 現行實作中 canonical store、derived index">
+<meta property="og:type" content="article">
+<meta property="og:title" content="OpenClaw 研究系列（三）：OpenClaw 如何擺脫早期 RAG 的向量優先檢索依賴（技術拆解）">
+<meta property="og:url" content="http://example.com/2026/12/06/openclaw-series-03-decoupling-vector-first-retrieval/index.html">
+<meta property="og:site_name" content="re-forest 的部落格">
+<meta property="og:description" content="OpenClaw 本地知識儲存與 RAG 演進研究系列  模型能力演進如何促成 RAG 向 Agent Runtime 轉向 OpenClaw 的本地知識儲存為什麼偏離早期 RAG 發展路線 （本篇） OpenClaw 如何擺脫早期 RAG 的向量優先檢索依賴（技術拆解）   本篇為延伸技術拆解筆記，聚焦於 OpenClaw 現行實作中 canonical store、derived index">
+<meta property="og:locale" content="zh_TW">
+<meta property="article:published_time" content="2026-12-06T11:10:00.000Z">
+<meta property="article:modified_time" content="2026-12-06T11:14:47.524Z">
+<meta property="article:author" content="re-forest">
+<meta property="article:tag" content="OpenClaw">
+<meta property="article:tag" content="RAG">
+<meta property="article:tag" content="Hybrid Retrieval">
+<meta property="article:tag" content="QMD">
+<meta name="twitter:card" content="summary">
+
+<link rel="canonical" href="http://example.com/2026/12/06/openclaw-series-03-decoupling-vector-first-retrieval/">
+
+
+<script id="page-configurations">
+  // https://hexo.io/docs/variables.html
+  CONFIG.page = {
+    sidebar: "",
+    isHome : false,
+    isPost : true,
+    lang   : 'zh-TW'
+  };
+</script>
+
+  <title>OpenClaw 研究系列（三）：OpenClaw 如何擺脫早期 RAG 的向量優先檢索依賴（技術拆解） | re-forest 的部落格</title>
+  
+
+
+
+
+
+
+  <noscript>
+  <style>
+  .use-motion .brand,
+  .use-motion .menu-item,
+  .sidebar-inner,
+  .use-motion .post-block,
+  .use-motion .pagination,
+  .use-motion .comments,
+  .use-motion .post-header,
+  .use-motion .post-body,
+  .use-motion .collection-header { opacity: initial; }
+
+  .use-motion .site-title,
+  .use-motion .site-subtitle {
+    opacity: initial;
+    top: initial;
+  }
+
+  .use-motion .logo-line-before i { left: initial; }
+  .use-motion .logo-line-after i { right: initial; }
+  </style>
+</noscript>
+
+</head>
+
+<body itemscope itemtype="http://schema.org/WebPage">
+  <div class="container use-motion">
+    <div class="headband"></div>
+
+    <header class="header" itemscope itemtype="http://schema.org/WPHeader">
+      <div class="header-inner"><div class="site-brand-container">
+  <div class="site-nav-toggle">
+    <div class="toggle" aria-label="切換導航欄">
+      <span class="toggle-line toggle-line-first"></span>
+      <span class="toggle-line toggle-line-middle"></span>
+      <span class="toggle-line toggle-line-last"></span>
+    </div>
+  </div>
+
+  <div class="site-meta">
+
+    <a href="/" class="brand" rel="start">
+      <span class="logo-line-before"><i></i></span>
+      <h1 class="site-title">re-forest 的部落格</h1>
+      <span class="logo-line-after"><i></i></span>
+    </a>
+  </div>
+
+  <div class="site-nav-right">
+    <div class="toggle popup-trigger">
+        <i class="fa fa-search fa-fw fa-lg"></i>
+    </div>
+  </div>
+</div>
+
+
+
+
+<nav class="site-nav">
+  <ul id="menu" class="main-menu menu">
+        <li class="menu-item menu-item-home">
+
+    <a href="/" rel="section"><i class="fa fa-home fa-fw"></i>首頁</a>
+
+  </li>
+        <li class="menu-item menu-item-tags">
+
+    <a href="/tags/" rel="section"><i class="fa fa-tags fa-fw"></i>標籤</a>
+
+  </li>
+        <li class="menu-item menu-item-categories">
+
+    <a href="/categories/" rel="section"><i class="fa fa-th fa-fw"></i>分類</a>
+
+  </li>
+        <li class="menu-item menu-item-archives">
+
+    <a href="/archives/" rel="section"><i class="fa fa-archive fa-fw"></i>歸檔</a>
+
+  </li>
+      <li class="menu-item menu-item-search">
+        <a role="button" class="popup-trigger"><i class="fa fa-search fa-fw"></i>搜尋
+        </a>
+      </li>
+  </ul>
+</nav>
+
+
+
+  <div class="search-pop-overlay">
+    <div class="popup search-popup">
+        <div class="search-header">
+  <span class="search-icon">
+    <i class="fa fa-search"></i>
+  </span>
+  <div class="search-input-container">
+    <input autocomplete="off" autocapitalize="off"
+           placeholder="搜尋..." spellcheck="false"
+           type="search" class="search-input">
+  </div>
+  <span class="popup-btn-close">
+    <i class="fa fa-times-circle"></i>
+  </span>
+</div>
+<div id="search-result">
+  <div id="no-result">
+    <i class="fa fa-spinner fa-pulse fa-5x fa-fw"></i>
+  </div>
+</div>
+
+    </div>
+  </div>
+
+</div>
+    </header>
+
+    
+  <div class="back-to-top">
+    <i class="fa fa-arrow-up"></i>
+    <span>0%</span>
+  </div>
+  <div class="reading-progress-bar"></div>
+
+
+    <main class="main">
+      <div class="main-inner">
+        <div class="content-wrap">
+          
+
+          <div class="content post posts-expand">
+            
+
+    
+  
+  
+  <article itemscope itemtype="http://schema.org/Article" class="post-block" lang="zh-TW">
+    <link itemprop="mainEntityOfPage" href="http://example.com/2026/12/06/openclaw-series-03-decoupling-vector-first-retrieval/">
+
+    <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
+      <meta itemprop="image" content="/images/1123.jpg">
+      <meta itemprop="name" content="re-forest">
+      <meta itemprop="description" content="隨手筆記">
+    </span>
+
+    <span hidden itemprop="publisher" itemscope itemtype="http://schema.org/Organization">
+      <meta itemprop="name" content="re-forest 的部落格">
+    </span>
+      <header class="post-header">
+        <h1 class="post-title" itemprop="name headline">
+          OpenClaw 研究系列（三）：OpenClaw 如何擺脫早期 RAG 的向量優先檢索依賴（技術拆解）
+        </h1>
+
+        <div class="post-meta">
+            <span class="post-meta-item">
+              <span class="post-meta-item-icon">
+                <i class="far fa-calendar"></i>
+              </span>
+              <span class="post-meta-item-text">發表於</span>
+              
+
+              <time title="創建時間：2026-12-06 19:10:00 / 修改時間：19:14:47" itemprop="dateCreated datePublished" datetime="2026-12-06T19:10:00+08:00">2026-12-06</time>
+            </span>
+            <span class="post-meta-item">
+              <span class="post-meta-item-icon">
+                <i class="far fa-folder"></i>
+              </span>
+              <span class="post-meta-item-text">分類於</span>
+                <span itemprop="about" itemscope itemtype="http://schema.org/Thing">
+                  <a href="/categories/AI-Agent/" itemprop="url" rel="index"><span itemprop="name">AI Agent</span></a>
+                </span>
+            </span>
+
+          
+
+        </div>
+      </header>
+
+    
+    
+    
+    <div class="post-body" itemprop="articleBody">
+
+      
+        <blockquote>
+<p><strong>OpenClaw 本地知識儲存與 RAG 演進研究系列</strong></p>
+<ol>
+<li><a href="/2026/12/06/openclaw-series-01-model-evolution-rag-to-agent-runtime/">模型能力演進如何促成 RAG 向 Agent Runtime 轉向</a></li>
+<li><a href="/2026/12/06/openclaw-series-02-local-knowledge-storage-vs-early-rag/">OpenClaw 的本地知識儲存為什麼偏離早期 RAG 發展路線</a></li>
+<li><strong>（本篇）</strong> OpenClaw 如何擺脫早期 RAG 的向量優先檢索依賴（技術拆解）</li>
+</ol>
+</blockquote>
+<p><em>本篇為延伸技術拆解筆記，聚焦於 OpenClaw 現行實作中 <code>canonical store</code>、<code>derived index</code>、混合檢索與上下文分層的具體設計。</em></p>
+<h2 id="研究問題"><a href="#研究問題" class="headerlink" title="研究問題"></a>研究問題</h2><p>本篇不主張 <code>OpenClaw</code> 完全不使用向量，也不主張它完全排除了任何形式的本地向量儲存層。更精確的研究問題是：</p>
+<p><strong>OpenClaw 如何擺脫早期 RAG 對向量優先檢索的依賴，並透過 Markdown canonical store、混合檢索、派生索引與上下文分層，改善本地知識查找的延遲、可控性與可重建性？</strong></p>
+<span id="more"></span>
+
+<h2 id="一、命題界定"><a href="#一、命題界定" class="headerlink" title="一、命題界定"></a>一、命題界定</h2><p>在拆解架構前，必須先嚴格區分幾個容易混淆的概念：</p>
+<ul>
+<li><code>向量表示</code>：是否使用 embedding / vector representation</li>
+<li><code>向量索引</code>：是否使用 sqlite-vec、ANN 或其他本地向量查詢層</li>
+<li><code>向量資料庫</code>：是否把向量查詢與向量儲存包成專用資料管理層</li>
+<li><code>向量優先檢索</code>：是否把向量召回視為知識系統主路徑</li>
+<li><code>向量中心架構</code>：是否把向量層視為知識真相層或系統核心</li>
+<li><code>canonical store</code>：知識的真相來源，OpenClaw 現階段是 Markdown workspace</li>
+<li><code>derived index</code>：由 canonical store 派生、可重建的 recall 層</li>
+</ul>
+<p>本篇真正要論證的是：<strong>OpenClaw 擺脫的不是向量檢索本身，而是早期 RAG 將向量召回視為知識系統主路徑、並將檢索層與知識真相層高度耦合的設計假設。</strong></p>
+<h2 id="二、可確認的官方技術事實"><a href="#二、可確認的官方技術事實" class="headerlink" title="二、可確認的官方技術事實"></a>二、可確認的官方技術事實</h2><h3 id="1-Markdown-workspace-才是-source-of-truth"><a href="#1-Markdown-workspace-才是-source-of-truth" class="headerlink" title="1. Markdown workspace 才是 source of truth"></a>1. Markdown workspace 才是 source of truth</h3><p>依官方 <code>Memory</code> 文件，OpenClaw memory 是 <code>plain Markdown in the agent workspace</code>，且 <code>The files are the source of truth</code>。</p>
+<p>這意味著：</p>
+<ul>
+<li><code>MEMORY.md</code></li>
+<li><code>memory/YYYY-MM-DD.md</code></li>
+<li>其他 workspace bootstrap files</li>
+</ul>
+<p>才是知識的 canonical source，而不是向量索引本身。</p>
+<h3 id="2-查找能力被拆成-recall-與定點讀取兩層"><a href="#2-查找能力被拆成-recall-與定點讀取兩層" class="headerlink" title="2. 查找能力被拆成 recall 與定點讀取兩層"></a>2. 查找能力被拆成 recall 與定點讀取兩層</h3><p>OpenClaw 目前至少暴露兩種記憶工具：</p>
+<ul>
+<li><code>memory_search</code>：做 recall</li>
+<li><code>memory_get</code>：讀取指定 Markdown file / line range</li>
+</ul>
+<p>這代表它不是把語義召回結果直接等同知識讀取，而是拆成：</p>
+<ul>
+<li>先找可能相關內容</li>
+<li>再對來源做 targeted read</li>
+</ul>
+<p>這種分層，本身就不同於早期單段 <code>vector top-k -&gt; prompt</code> 的路徑。</p>
+<h3 id="3-OpenClaw-現行架構仍然有向量能力"><a href="#3-OpenClaw-現行架構仍然有向量能力" class="headerlink" title="3. OpenClaw 現行架構仍然有向量能力"></a>3. OpenClaw 現行架構仍然有向量能力</h3><p>官方 <code>Memory</code> 文件已明示：</p>
+<ul>
+<li>可建立 small vector index</li>
+<li>支援 remote embeddings</li>
+<li>支援 local embeddings</li>
+<li>支援 Ollama embeddings</li>
+<li>可用 <code>sqlite-vec</code> 加速 SQLite 內的向量查詢</li>
+<li>會因 provider/model/chunking 變更而自動 reindex</li>
+</ul>
+<p>因此，不能把結論簡化成「OpenClaw 不用向量」或「OpenClaw 完全擺脫向量儲存」。較嚴謹的說法應是：</p>
+<ul>
+<li><code>OpenClaw 不再依賴向量優先檢索</code></li>
+<li><code>OpenClaw 弱化了向量層在整體知識架構中的中心地位</code></li>
+</ul>
+<h3 id="4-預設思路不是-vector-only，而是-hybrid-retrieval"><a href="#4-預設思路不是-vector-only，而是-hybrid-retrieval" class="headerlink" title="4. 預設思路不是 vector-only，而是 hybrid retrieval"></a>4. 預設思路不是 vector-only，而是 hybrid retrieval</h3><p>官方文件明確描述 hybrid search 由以下訊號組成：</p>
+<ul>
+<li><code>vector similarity</code></li>
+<li><code>BM25 keyword relevance</code></li>
+<li>weighted merge</li>
+<li>optional <code>MMR</code></li>
+<li>optional <code>temporal decay</code></li>
+</ul>
+<p>這是最關鍵的技術證據之一，因為它直接說明：向量仍存在，但不再是唯一主路徑；lexical、recency、diversity 也被納入同一條 retrieval pipeline。</p>
+<h3 id="5-QMD-backend-是現行最關鍵的轉折點"><a href="#5-QMD-backend-是現行最關鍵的轉折點" class="headerlink" title="5. QMD backend 是現行最關鍵的轉折點"></a>5. QMD backend 是現行最關鍵的轉折點</h3><p>當 <code>memory.backend = &quot;qmd&quot;</code> 時，OpenClaw 會把內建 SQLite memory manager 換成 <code>QMD</code> sidecar。</p>
+<p>官方文件指出 QMD 具備以下特性：</p>
+<ul>
+<li>local-first</li>
+<li><code>BM25 + vectors + reranking</code></li>
+<li>Bun + <code>node-llama-cpp</code></li>
+<li>collection add / update / embed / query</li>
+<li>on-boot background refresh</li>
+<li>query 失敗時 fallback 到 builtin SQLite manager</li>
+<li>Markdown 仍是 source of truth</li>
+</ul>
+<p>因此，QMD 的意義不是「去向量化」，而是：</p>
+<ul>
+<li>將向量能力內嵌進混合檢索 sidecar</li>
+<li>將知識真相層與檢索層分離</li>
+<li>降低對 vector-first 主路徑的依賴</li>
+</ul>
+<h3 id="6-上下文與記憶分離，減少每次重新大規模檢索的壓力"><a href="#6-上下文與記憶分離，減少每次重新大規模檢索的壓力" class="headerlink" title="6. 上下文與記憶分離，減少每次重新大規模檢索的壓力"></a>6. 上下文與記憶分離，減少每次重新大規模檢索的壓力</h3><p>官方 <code>Context</code> 與 <code>Session Management &amp; Compaction</code> 文件顯示：</p>
+<ul>
+<li>context != memory</li>
+<li>一部分 workspace files 會直接注入 system prompt</li>
+<li>memory 可持久化於磁碟並稍後載入</li>
+<li>session 接近 compaction 時會做 <code>memory flush</code></li>
+<li>compaction 可保留摘要而非重送所有歷史上下文</li>
+</ul>
+<p>這表示 OpenClaw 並不是每次都重新跑「大檢索 + 大注入」，而是用 bootstrap injection、durable memory write-back、compaction 與 targeted recall，共同降低查找與上下文組裝成本。</p>
+<h2 id="三、核心技術判斷"><a href="#三、核心技術判斷" class="headerlink" title="三、核心技術判斷"></a>三、核心技術判斷</h2><p>綜合以上事實，較穩健的技術判斷不是「OpenClaw 擺脫了向量資料庫」，而是：</p>
+<ul>
+<li><code>OpenClaw 擺脫了早期 RAG 對向量優先檢索的依賴</code></li>
+<li><code>OpenClaw 仍保留向量能力，但將其降格為混合檢索中的一個訊號來源</code></li>
+<li><code>OpenClaw 的知識真相層是 Markdown workspace，不是向量層</code></li>
+<li><code>OpenClaw 的檢索層是 derived、local-first、可重建、可 fallback 的</code></li>
+</ul>
+<h2 id="四、深入拆解框架（架構觀察清單）"><a href="#四、深入拆解框架（架構觀察清單）" class="headerlink" title="四、深入拆解框架（架構觀察清單）"></a>四、深入拆解框架（架構觀察清單）</h2><p>若要進一步對照原始碼與官方設計細節，可以沿著以下七個面向逐一檢視：</p>
+<ol>
+<li><strong>Early RAG 的問題不是有向量，而是向量優先</strong>：檢視典型假設（先 chunk、全量 embedding、vector top-k 作為 dominant retrieval path、source-of-truth 與 retrieval layer 高度耦合）。</li>
+<li><strong>知識真相層回到 Markdown</strong>：<code>workspace-first</code>、Markdown canonical store（<code>MEMORY.md</code> / <code>memory/YYYY-MM-DD.md</code>）、index 可由檔案隨時重建。</li>
+<li><strong>現行向量運作機制（subordinate layer）</strong>：embedding provider auto-selection（remote / local / Ollama）、local model path、embedding cache、<code>sqlite-vec</code> acceleration、reindex triggers 與 fallback 行為。</li>
+<li><strong>查找路徑已被拆層</strong>：<code>memory_search</code> + <code>memory_get</code>、injected bootstrap files、context / memory 分離、compaction 與 memory flush。</li>
+<li><strong>Hybrid retrieval 取代 vector-only 主路徑</strong>：vector similarity、BM25、weighted merge、MMR、temporal decay，以及精確 token 與時效性的重要性。</li>
+<li><strong>QMD backend 的定位</strong>：local sidecar、<code>BM25 + vectors + reranking</code>、不以雲端服務為前提、失敗時 fallback 回 builtin SQLite manager。</li>
+<li><strong>結構性結論</strong>：以 <code>canonical store + derived hybrid index + layered recall</code> 取代 early RAG 的單層路徑。</li>
+</ol>
+<h2 id="五、結語與延伸閱讀來源"><a href="#五、結語與延伸閱讀來源" class="headerlink" title="五、結語與延伸閱讀來源"></a>五、結語與延伸閱讀來源</h2><p><code>OpenClaw</code> 並未拋棄向量檢索，而是將向量能力從知識系統的中心位置降為混合檢索中的一個訊號來源；真正被取代的是早期 <code>RAG</code> 將向量召回視為主路徑、並將檢索層與知識真相層高度耦合的設計假設。</p>
+<h3 id="相關官方文件參考"><a href="#相關官方文件參考" class="headerlink" title="相關官方文件參考"></a>相關官方文件參考</h3><ul>
+<li>Memory：<a target="_blank" rel="noopener" href="https://docs.openclaw.ai/concepts/memory">https://docs.openclaw.ai/concepts/memory</a></li>
+<li>Memory Research：<a target="_blank" rel="noopener" href="https://docs.openclaw.ai/experiments/research/memory">https://docs.openclaw.ai/experiments/research/memory</a></li>
+<li>Context：<a target="_blank" rel="noopener" href="https://docs.openclaw.ai/concepts/context">https://docs.openclaw.ai/concepts/context</a></li>
+<li>Agent Workspace：<a target="_blank" rel="noopener" href="https://docs.openclaw.ai/concepts/agent-workspace">https://docs.openclaw.ai/concepts/agent-workspace</a></li>
+<li>Session Management &amp; Compaction：<a target="_blank" rel="noopener" href="https://docs.openclaw.ai/reference/session-management-compaction">https://docs.openclaw.ai/reference/session-management-compaction</a></li>
+<li>Prompt Caching：<a target="_blank" rel="noopener" href="https://docs.openclaw.ai/reference/prompt-caching">https://docs.openclaw.ai/reference/prompt-caching</a></li>
+<li>Memory CLI：<a target="_blank" rel="noopener" href="https://docs.openclaw.ai/cli/memory">https://docs.openclaw.ai/cli/memory</a></li>
+<li>Gateway Configuration Reference：<a target="_blank" rel="noopener" href="https://docs.openclaw.ai/gateway/configuration-reference">https://docs.openclaw.ai/gateway/configuration-reference</a></li>
+</ul>
+
+    </div>
+
+    
+    
+    
+
+      <footer class="post-footer">
+          <div class="post-tags">
+              <a href="/tags/OpenClaw/" rel="tag"># OpenClaw</a>
+              <a href="/tags/RAG/" rel="tag"># RAG</a>
+              <a href="/tags/Hybrid-Retrieval/" rel="tag"># Hybrid Retrieval</a>
+              <a href="/tags/QMD/" rel="tag"># QMD</a>
+          </div>
+
+        
+
+
+        
+    <div class="post-nav">
+      <div class="post-nav-item">
+    <a href="/2026/12/06/openclaw-series-02-local-knowledge-storage-vs-early-rag/" rel="prev" title="OpenClaw 研究系列（二）：OpenClaw 的本地知識儲存為什麼偏離早期 RAG 發展路線">
+      <i class="fa fa-chevron-left"></i> OpenClaw 研究系列（二）：OpenClaw 的本地知識儲存為什麼偏離早期 RAG 發展路線
+    </a></div>
+      <div class="post-nav-item"></div>
+    </div>
+      </footer>
+    
+  </article>
+  
+  
+  
+
+
+
+          </div>
+          
+
+<script>
+  window.addEventListener('tabs:register', () => {
+    let { activeClass } = CONFIG.comments;
+    if (CONFIG.comments.storage) {
+      activeClass = localStorage.getItem('comments_active') || activeClass;
+    }
+    if (activeClass) {
+      let activeTab = document.querySelector(`a[href="#comment-${activeClass}"]`);
+      if (activeTab) {
+        activeTab.click();
+      }
+    }
+  });
+  if (CONFIG.comments.storage) {
+    window.addEventListener('tabs:click', event => {
+      if (!event.target.matches('.tabs-comment .tab-content .tab-pane')) return;
+      let commentClass = event.target.classList[1];
+      localStorage.setItem('comments_active', commentClass);
+    });
+  }
+</script>
+
+        </div>
+          
+  
+  <div class="toggle sidebar-toggle">
+    <span class="toggle-line toggle-line-first"></span>
+    <span class="toggle-line toggle-line-middle"></span>
+    <span class="toggle-line toggle-line-last"></span>
+  </div>
+
+  <aside class="sidebar">
+    <div class="sidebar-inner">
+
+      <ul class="sidebar-nav motion-element">
+        <li class="sidebar-nav-toc">
+          文章目錄
+        </li>
+        <li class="sidebar-nav-overview">
+          本站概要
+        </li>
+      </ul>
+
+      <!--noindex-->
+      <div class="post-toc-wrap sidebar-panel">
+          <div class="post-toc motion-element"><ol class="nav"><li class="nav-item nav-level-2"><a class="nav-link" href="#%E7%A0%94%E7%A9%B6%E5%95%8F%E9%A1%8C"><span class="nav-number">1.</span> <span class="nav-text">研究問題</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E4%B8%80%E3%80%81%E5%91%BD%E9%A1%8C%E7%95%8C%E5%AE%9A"><span class="nav-number">2.</span> <span class="nav-text">一、命題界定</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E4%BA%8C%E3%80%81%E5%8F%AF%E7%A2%BA%E8%AA%8D%E7%9A%84%E5%AE%98%E6%96%B9%E6%8A%80%E8%A1%93%E4%BA%8B%E5%AF%A6"><span class="nav-number">3.</span> <span class="nav-text">二、可確認的官方技術事實</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#1-Markdown-workspace-%E6%89%8D%E6%98%AF-source-of-truth"><span class="nav-number">3.1.</span> <span class="nav-text">1. Markdown workspace 才是 source of truth</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#2-%E6%9F%A5%E6%89%BE%E8%83%BD%E5%8A%9B%E8%A2%AB%E6%8B%86%E6%88%90-recall-%E8%88%87%E5%AE%9A%E9%BB%9E%E8%AE%80%E5%8F%96%E5%85%A9%E5%B1%A4"><span class="nav-number">3.2.</span> <span class="nav-text">2. 查找能力被拆成 recall 與定點讀取兩層</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#3-OpenClaw-%E7%8F%BE%E8%A1%8C%E6%9E%B6%E6%A7%8B%E4%BB%8D%E7%84%B6%E6%9C%89%E5%90%91%E9%87%8F%E8%83%BD%E5%8A%9B"><span class="nav-number">3.3.</span> <span class="nav-text">3. OpenClaw 現行架構仍然有向量能力</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#4-%E9%A0%90%E8%A8%AD%E6%80%9D%E8%B7%AF%E4%B8%8D%E6%98%AF-vector-only%EF%BC%8C%E8%80%8C%E6%98%AF-hybrid-retrieval"><span class="nav-number">3.4.</span> <span class="nav-text">4. 預設思路不是 vector-only，而是 hybrid retrieval</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#5-QMD-backend-%E6%98%AF%E7%8F%BE%E8%A1%8C%E6%9C%80%E9%97%9C%E9%8D%B5%E7%9A%84%E8%BD%89%E6%8A%98%E9%BB%9E"><span class="nav-number">3.5.</span> <span class="nav-text">5. QMD backend 是現行最關鍵的轉折點</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#6-%E4%B8%8A%E4%B8%8B%E6%96%87%E8%88%87%E8%A8%98%E6%86%B6%E5%88%86%E9%9B%A2%EF%BC%8C%E6%B8%9B%E5%B0%91%E6%AF%8F%E6%AC%A1%E9%87%8D%E6%96%B0%E5%A4%A7%E8%A6%8F%E6%A8%A1%E6%AA%A2%E7%B4%A2%E7%9A%84%E5%A3%93%E5%8A%9B"><span class="nav-number">3.6.</span> <span class="nav-text">6. 上下文與記憶分離，減少每次重新大規模檢索的壓力</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E4%B8%89%E3%80%81%E6%A0%B8%E5%BF%83%E6%8A%80%E8%A1%93%E5%88%A4%E6%96%B7"><span class="nav-number">4.</span> <span class="nav-text">三、核心技術判斷</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E5%9B%9B%E3%80%81%E6%B7%B1%E5%85%A5%E6%8B%86%E8%A7%A3%E6%A1%86%E6%9E%B6%EF%BC%88%E6%9E%B6%E6%A7%8B%E8%A7%80%E5%AF%9F%E6%B8%85%E5%96%AE%EF%BC%89"><span class="nav-number">5.</span> <span class="nav-text">四、深入拆解框架（架構觀察清單）</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E4%BA%94%E3%80%81%E7%B5%90%E8%AA%9E%E8%88%87%E5%BB%B6%E4%BC%B8%E9%96%B1%E8%AE%80%E4%BE%86%E6%BA%90"><span class="nav-number">6.</span> <span class="nav-text">五、結語與延伸閱讀來源</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#%E7%9B%B8%E9%97%9C%E5%AE%98%E6%96%B9%E6%96%87%E4%BB%B6%E5%8F%83%E8%80%83"><span class="nav-number">6.1.</span> <span class="nav-text">相關官方文件參考</span></a></li></ol></li></ol></div>
+      </div>
+      <!--/noindex-->
+
+      <div class="site-overview-wrap sidebar-panel">
+        <div class="site-author motion-element" itemprop="author" itemscope itemtype="http://schema.org/Person">
+    <img class="site-author-image" itemprop="image" alt="re-forest"
+      src="/images/1123.jpg">
+  <p class="site-author-name" itemprop="name">re-forest</p>
+  <div class="site-description" itemprop="description">隨手筆記</div>
+</div>
+<div class="site-state-wrap motion-element">
+  <nav class="site-state">
+      <div class="site-state-item site-state-posts">
+          <a href="/archives/">
+        
+          <span class="site-state-item-count">18</span>
+          <span class="site-state-item-name">文章</span>
+        </a>
+      </div>
+      <div class="site-state-item site-state-categories">
+            <a href="/categories/">
+          
+        <span class="site-state-item-count">7</span>
+        <span class="site-state-item-name">分類</span></a>
+      </div>
+      <div class="site-state-item site-state-tags">
+            <a href="/tags/">
+          
+        <span class="site-state-item-count">22</span>
+        <span class="site-state-item-name">標籤</span></a>
+      </div>
+  </nav>
+</div>
+  <div class="links-of-author motion-element">
+      <span class="links-of-author-item">
+        <a href="https://github.com/re-forest" title="GitHub → https:&#x2F;&#x2F;github.com&#x2F;re-forest" rel="noopener" target="_blank"><i class="fab fa-github fa-fw"></i>GitHub</a>
+      </span>
+      <span class="links-of-author-item">
+        <a href="https://twitter.com/betaghost1" title="Twitter → https:&#x2F;&#x2F;twitter.com&#x2F;betaghost1" rel="noopener" target="_blank"><i class="fab fa-twitter fa-fw"></i>Twitter</a>
+      </span>
+  </div>
+
+
+
+      </div>
+
+    </div>
+  </aside>
+  <div id="sidebar-dimmer"></div>
+
+
+      </div>
+    </main>
+
+    <footer class="footer">
+      <div class="footer-inner">
+        
+
+        
+
+<div class="copyright">
+  
+  &copy; 
+  <span itemprop="copyrightYear">2026</span>
+  <span class="with-love">
+    <i class="fa fa-heart"></i>
+  </span>
+  <span class="author" itemprop="copyrightHolder">re-forest</span>
+</div>
+  <div class="powered-by">由 <a href="https://hexo.io/" class="theme-link" rel="noopener" target="_blank">Hexo</a> & <a href="https://pisces.theme-next.org/" class="theme-link" rel="noopener" target="_blank">NexT.Pisces</a> 強力驅動
+  </div>
+
+        
+
+
+
+
+
+
+
+
+      </div>
+    </footer>
+  </div>
+
+  
+  <script src="/lib/anime.min.js"></script>
+  <script src="/lib/velocity/velocity.min.js"></script>
+  <script src="/lib/velocity/velocity.ui.min.js"></script>
+
+<script src="/js/utils.js"></script>
+
+<script src="/js/motion.js"></script>
+
+
+<script src="/js/schemes/pisces.js"></script>
+
+
+<script src="/js/next-boot.js"></script>
+
+
+
+
+  
+
+
+
+
+  
+<script src="/js/local-search.js"></script>
+
+
+
+
+
+
+
+
+
+
+
+
+
+  
+
+  
+
+</body>
+</html>

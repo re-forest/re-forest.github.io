@@ -1069,4 +1069,364 @@
         <tag>metrics </tag>
       </tags>
   </entry>
+  <entry>
+    <title>OpenClaw 研究系列（一）：模型能力演進如何促成 RAG 向 Agent Runtime 轉向</title>
+    <url>/2026/12/06/openclaw-series-01-model-evolution-rag-to-agent-runtime/</url>
+    <content><![CDATA[<blockquote>
+<p><strong>OpenClaw 本地知識儲存與 RAG 演進研究系列</strong></p>
+<ol>
+<li><strong>（本篇）</strong> 模型能力演進如何促成 RAG 向 Agent Runtime 轉向</li>
+<li><a href="/2026/12/06/openclaw-series-02-local-knowledge-storage-vs-early-rag/">OpenClaw 的本地知識儲存為什麼偏離早期 RAG 發展路線</a></li>
+<li><a href="/2026/12/06/openclaw-series-03-decoupling-vector-first-retrieval/">OpenClaw 如何擺脫早期 RAG 的向量優先檢索依賴（技術拆解）</a></li>
+</ol>
+</blockquote>
+<p><em>副標題：一份以需求驅動為主軸的文獻回顧</em></p>
+<p>本篇負責建立「使用者需求、模型能力與系統架構」之間的演進脈絡；主報告<a href="/2026/12/06/openclaw-series-02-local-knowledge-storage-vs-early-rag/">〈OpenClaw 的本地知識儲存為什麼偏離早期 RAG 發展路線〉</a>則進一步聚焦於 <code>OpenClaw</code> 的系統定位與本地知識儲存設計。</p>
+<h2 id="摘要"><a href="#摘要" class="headerlink" title="摘要"></a>摘要</h2><p>本文關注的不是哪一個模型最會調用工具，而是：當應用需求從知識問答擴展到工具調用、長期狀態管理與真實任務執行時，模型能力與系統架構如何共同演進，並重新安置早期 <code>RAG</code> 的位置。</p>
+<p>本文的核心論點是：<strong>早期 RAG 之所以在後來被重新安置到 agent runtime 中，不是因為檢索失去價值，而是因為使用者需求已不再停留於知識問答，而擴展到工具調用、長期狀態管理與真實任務執行；在這種需求下，模型能力與系統架構都必須同步演進。</strong> 因此，本文不把 <code>RAG</code> 寫成被淘汰的舊技術，而把它視為在新需求下被重新定位的子系統：它從應用主體，逐步轉為 agent/runtime 中的 <code>memory recall</code>、<code>information acquisition</code>、<code>context construction</code> 與 <code>tool grounding</code> 能力之一。</p>
+<span id="more"></span>
+
+<h2 id="一、研究問題與方法"><a href="#一、研究問題與方法" class="headerlink" title="一、研究問題與方法"></a>一、研究問題與方法</h2><p>本文的研究問題是：<strong>需求擴張如何推動模型能力與系統架構共同改變，並使早期 RAG 不再適合作為許多應用的唯一中心架構？</strong></p>
+<p>本文採文獻回顧方式處理此問題，並遵循以下原則：</p>
+<ul>
+<li>優先使用 <code>arXiv</code>、<code>ACL Anthology</code>、<code>ICLR</code>、<code>ICML</code>、<code>NeurIPS</code>、<code>EMNLP</code>、<code>TMLR</code> 等學術來源。</li>
+<li>只有在描述 API 標準化、結構化輸出與 computer-use 產品介面時，才使用 OpenAI、Anthropic 等官方文件作補強。</li>
+<li>所有文獻資訊均再次透過網路比對原始頁面之標題、摘要與年份，以降低二手整理造成的錯漏。</li>
+</ul>
+<p>本文的論證順序不是「benchmark 改了，所以技術改了」，而是：</p>
+<ul>
+<li>使用者需求先變</li>
+<li>模型能力回應這些需求</li>
+<li>系統架構因而重組</li>
+<li><code>RAG</code> 在新架構中的位置因此改變</li>
+</ul>
+<p>也就是說，本文把需求視為一級驅動因素，把模型能力與系統架構視為對需求的回應。</p>
+<h2 id="二、需求起點：早期-RAG-為何合理"><a href="#二、需求起點：早期-RAG-為何合理" class="headerlink" title="二、需求起點：早期 RAG 為何合理"></a>二、需求起點：早期 RAG 為何合理</h2><h3 id="2-1-早期需求的本質是知識補足"><a href="#2-1-早期需求的本質是知識補足" class="headerlink" title="2.1 早期需求的本質是知識補足"></a>2.1 早期需求的本質是知識補足</h3><p>早期 <code>RAG</code> 的興起，首先回應的是一個明確而集中的需求：大型語言模型雖然具備生成能力，但其參數記憶無法穩定覆蓋專有知識、長尾知識與更新頻繁知識，因此系統需要一個可更新、可追溯、可外接的知識層。這種需求本質上不是「讓模型會做事」，而是「讓模型知道更多、知道得更準、且能指出來源」。</p>
+<p>在這個脈絡下，<code>Lewis et al., 2020</code> 所代表的經典 <code>RAG</code> 模型非常合理：retriever 負責從外部知識庫找回相關片段，generator 則基於 retrieved passages 產生答案。[1] 它解決的是知識補足與回答可信度問題，而不是長期狀態、工具調用或真實任務執行問題。</p>
+<h3 id="2-2-為什麼-retrieve-then-generate-在當時是合理主架構"><a href="#2-2-為什麼-retrieve-then-generate-在當時是合理主架構" class="headerlink" title="2.2 為什麼 retrieve-then-generate 在當時是合理主架構"></a>2.2 為什麼 retrieve-then-generate 在當時是合理主架構</h3><p>若把 2020 年前後的主流應用目標視為：企業文件問答、知識庫查詢、專業知識補足、帶引用回答，那麼 <code>retrieve-then-generate</code> 幾乎就是最自然的系統形式。此時系統的主體仍是「回答」，而 retrieval 是主引擎。</p>
+<p>後續研究也支持 <code>RAG</code> 在冷門與更新頻繁知識上的價值。<code>Fine Tuning vs. Retrieval Augmented Generation for Less Popular Knowledge</code> 指出，對較不熱門且預訓練覆蓋不足的知識點，<code>RAG</code> 具有明顯優勢。[2] 這說明早期 <code>RAG</code> 並非錯誤方向，而是對應了當時最突出的需求與模型限制。</p>
+<h2 id="三、需求擴張後，模型能力如何回應"><a href="#三、需求擴張後，模型能力如何回應" class="headerlink" title="三、需求擴張後，模型能力如何回應"></a>三、需求擴張後，模型能力如何回應</h2><p>當使用者需求從「回答文件問題」擴張到「幫我完成任務」、「幫我查資料後採取下一步」、「幫我操作工具與服務」、「幫我維持長期工作狀態」時，模型就不能再只是一個文本生成器。它必須開始決定何時查找外部資訊、何時調用工具、何時依據新觀察修正行動。</p>
+<h3 id="3-1-ReAct：模型開始在推理中插入行動"><a href="#3-1-ReAct：模型開始在推理中插入行動" class="headerlink" title="3.1 ReAct：模型開始在推理中插入行動"></a>3.1 ReAct：模型開始在推理中插入行動</h3><p><code>ReAct</code> 是這條演進路線中的關鍵轉折點。它不再把 reasoning 與 acting 當作兩件事，而是讓模型在同一條軌跡中交錯生成 reasoning traces 與 task-specific actions。[3] 更重要的是，這些 actions 可以與外部知識源或環境互動，例如在 HotpotQA、FEVER 中使用 Wikipedia API 取得額外資訊。</p>
+<p>其理論意義不在於新增一種 prompt 技巧，而在於 retrieval 失去「必須在生成之前完成」的特權地位。自此之後，retrieval 可以成為推理流程中的一個動作，而不再天然等同於整個應用框架。</p>
+<h3 id="3-2-Toolformer：工具使用成為模型內生能力"><a href="#3-2-Toolformer：工具使用成為模型內生能力" class="headerlink" title="3.2 Toolformer：工具使用成為模型內生能力"></a>3.2 Toolformer：工具使用成為模型內生能力</h3><p><code>Toolformer</code> 的關鍵貢獻，是把工具使用從 runtime 邏輯進一步拉進模型行為本身。該研究顯示，模型可以學會何時呼叫 API、該傳什麼參數，以及如何把結果納入後續 token prediction。[4]</p>
+<p>這表示外部能力不再只等於 retriever。當模型能同時調用計算器、搜尋引擎、Q&amp;A 系統、翻譯系統與日曆工具時，retrieval 便不再是唯一的外部接口，而是多個可調度能力之一。</p>
+<h3 id="3-3-Gorilla-與-API-生態：retrieval-開始服務工具調用"><a href="#3-3-Gorilla-與-API-生態：retrieval-開始服務工具調用" class="headerlink" title="3.3 Gorilla 與 API 生態：retrieval 開始服務工具調用"></a>3.3 Gorilla 與 API 生態：retrieval 開始服務工具調用</h3><p><code>Gorilla</code> 把問題推進到真實 API 生態。論文明確指出，當模型要正確撰寫 API calls 時，最大問題不是單純知識不足，而是參數錯誤與 hallucinated usage；而當模型與 document retriever 結合時，它能更好地跟上 API 文件更新並減少錯誤調用。[5]</p>
+<p>這項結果說明，retrieval 並沒有消失，而是從「回答器的知識來源」轉向「工具使用的對齊層」：它開始支援 <code>tool grounding</code>、<code>documentation alignment</code> 與 <code>API freshness</code>。</p>
+<h3 id="3-4-RestGPT、ToolLLM、API-Bank：工具空間擴張後，retrieval-成為支持能力"><a href="#3-4-RestGPT、ToolLLM、API-Bank：工具空間擴張後，retrieval-成為支持能力" class="headerlink" title="3.4 RestGPT、ToolLLM、API-Bank：工具空間擴張後，retrieval 成為支持能力"></a>3.4 RestGPT、ToolLLM、API-Bank：工具空間擴張後，retrieval 成為支持能力</h3><p><code>RestGPT</code> 連接真實 RESTful APIs，討論的是 coarse-to-fine planning、參數形成與 response parsing，而不是單次函式呼叫。[6] <code>ToolLLM</code> 把工具使用推到 <code>16000+</code> 真實 API 的規模，顯示系統面對的是 open-world API 使用、tool retrieval 與多工具鏈結問題。[7] <code>API-Bank</code> 則把評測單位從回答正確與否，擴張為模型能否選對 API、填對參數並完成多輪工具互動。[8]</p>
+<p>這組工作共同揭示了一個趨勢：一旦工具空間擴張，retrieval 便自然退居為「找文件、找 API、找線索」的一種支援機制，而無法再被視為整個應用本體。</p>
+<h2 id="四、RAG-的內部重組：從固定式檢索到-adaptive-retrieval-與一般化-action-space"><a href="#四、RAG-的內部重組：從固定式檢索到-adaptive-retrieval-與一般化-action-space" class="headerlink" title="四、RAG 的內部重組：從固定式檢索到 adaptive retrieval 與一般化 action space"></a>四、RAG 的內部重組：從固定式檢索到 adaptive retrieval 與一般化 action space</h2><p>除了外部需求推動模型往 tool use 發展，<code>RAG</code> 本身也在內部自我修正。這些修正說明：早期靜態式 <code>RAG</code> 並沒有被突然拋棄，而是逐步被更一般化的控制迴路吸收。</p>
+<h3 id="4-1-Self-RAG：RAG-對自身的內部修正"><a href="#4-1-Self-RAG：RAG-對自身的內部修正" class="headerlink" title="4.1 Self-RAG：RAG 對自身的內部修正"></a>4.1 Self-RAG：RAG 對自身的內部修正</h3><p><code>Self-RAG</code> 幾乎是最直接的例子。論文明確指出，固定地檢索固定數量 passages，不論當前任務是否真的需要，都會降低模型的靈活性與回答品質。[9] 因此，它讓模型按需檢索、生成並自我批判，並透過 reflection tokens 控制 inference behavior。</p>
+<p>這個架構雖仍是 retrieval-centric，但它已經把 retrieval 從不可變的前置步驟，改造成控制回路中的一個可選動作。這是 <code>RAG</code> 從硬編排流程走向 agentic control 的關鍵過渡。</p>
+<h3 id="4-2-Executable-Code-Actions：從固定工具格式到一般化動作空間"><a href="#4-2-Executable-Code-Actions：從固定工具格式到一般化動作空間" class="headerlink" title="4.2 Executable Code Actions：從固定工具格式到一般化動作空間"></a>4.2 Executable Code Actions：從固定工具格式到一般化動作空間</h3><p><code>Executable Code Actions Elicit Better LLM Agents</code> 則更進一步提出：agent action 不一定要侷限在 JSON 或預定義函式格式中，也可以用可執行 Python code 作為統一動作空間。[10] 這代表工具與動作不再只是固定 slots，而是可組合、可修正、可多輪執行的行為空間。</p>
+<p>對本文而言，這意味著一個更深的結論：當 action space 越一般化，retrieval 就越不可能繼續維持應用主體地位；它更像一個可被調用的 primitive，而不是系統主引擎。</p>
+<h2 id="五、系統架構如何因此重組：從-RAG-app-到-agent-runtime"><a href="#五、系統架構如何因此重組：從-RAG-app-到-agent-runtime" class="headerlink" title="五、系統架構如何因此重組：從 RAG app 到 agent runtime"></a>五、系統架構如何因此重組：從 RAG app 到 agent runtime</h2><p>當需求不再停留在知識問答，而模型又開始具備 reasoning-and-acting、tool use、adaptive retrieval 與一般化 action space 能力時，系統架構也會被迫改變。這種改變不是「RAG 被廢棄」，而是 <code>RAG</code> 的位置被重新定義。</p>
+<h3 id="5-1-retrieval-first-application-的邏輯"><a href="#5-1-retrieval-first-application-的邏輯" class="headerlink" title="5.1 retrieval-first application 的邏輯"></a>5.1 retrieval-first application 的邏輯</h3><p>在 retrieval-first application 中，系統主體是檢索與生成的串接。應用的核心問題是：如何把正確知識找回來，再生成正確答案。在這種架構裡，retrieval 幾乎就是系統本體。</p>
+<h3 id="5-2-tool-augmented-application-的過渡形態"><a href="#5-2-tool-augmented-application-的過渡形態" class="headerlink" title="5.2 tool-augmented application 的過渡形態"></a>5.2 tool-augmented application 的過渡形態</h3><p>當模型開始能調用工具、使用 API、查閱外部文件並根據中間觀察調整行動時，系統會進入一個過渡形態：retrieval 不再消失，但開始與其他工具並列。此時系統的重心逐漸從「先找知識再回答」轉向「先理解任務，再決定是否查知識、是否調工具、如何組合這些能力」。</p>
+<h3 id="5-3-agent-runtime-成為更自然的上層系統"><a href="#5-3-agent-runtime-成為更自然的上層系統" class="headerlink" title="5.3 agent runtime 成為更自然的上層系統"></a>5.3 agent runtime 成為更自然的上層系統</h3><p>一旦需求進一步擴張到長期狀態管理、workspace、skills、memory write-back、跨通道持續互動，系統就會自然走向 <code>agent runtime</code>。在這種架構中，retrieval 更像：</p>
+<ul>
+<li>一種 <code>memory recall</code> 介面</li>
+<li>一種 <code>information acquisition</code> 工具</li>
+<li>一種 <code>context construction</code> 子流程</li>
+<li>一種 <code>tool grounding</code> 輔助機制</li>
+</ul>
+<p>也就是說，<code>RAG</code> 並沒有消失，而是從產品主體轉為 <code>runtime</code> 裡的一個重要子系統。</p>
+<p>若從系統編排視角補充觀察，<code>MRKL</code>、<code>HuggingGPT</code>、<code>AutoGen</code> 這類工作都可以被視為這種架構重組的理論與工程延伸：模型逐漸被放在 controller 或 orchestrator 的位置，而不是只被視為單輪回答器。[11][12][13]</p>
+<h2 id="六、這條演進對-OpenClaw-主報告代表什麼"><a href="#六、這條演進對-OpenClaw-主報告代表什麼" class="headerlink" title="六、這條演進對 OpenClaw 主報告代表什麼"></a>六、這條演進對 OpenClaw 主報告代表什麼</h2><p>如果把這條脈絡帶回 <code>OpenClaw</code>，就可以更準確地理解其本地知識儲存設計。<code>OpenClaw</code> 並不是一個只負責檢索文件的系統，而是一個本地優先的 personal AI assistant / agent runtime。它需要處理的不只是知識補足，還包括：</p>
+<ul>
+<li>session continuity</li>
+<li>workspace bootstrap context</li>
+<li>skills loading</li>
+<li>tool use</li>
+<li>memory write-back</li>
+<li>multi-channel 與 device integration</li>
+</ul>
+<p>在這種系統裡，retrieval 當然仍有價值，但它不再適合作為唯一中心。這也正是下一篇主報告<a href="/2026/12/06/openclaw-series-02-local-knowledge-storage-vs-early-rag/">〈OpenClaw 的本地知識儲存為什麼偏離早期 RAG 發展路線〉</a>中，<code>OpenClaw</code> 採取 <code>workspace-first</code>、<code>Markdown-first</code>、<code>session-aware</code>、<code>memory substrate</code> 設計的理論背景。</p>
+<p>換言之，<code>OpenClaw</code> 的本地知識儲存不像早期 <code>RAG</code>，不是因為它拒絕檢索，而是因為它服務的是一個已由需求驅動、模型能力回應、架構重新組織後的 agent runtime。</p>
+<h2 id="七、研究限制與結論"><a href="#七、研究限制與結論" class="headerlink" title="七、研究限制與結論"></a>七、研究限制與結論</h2><h3 id="7-1-研究限制"><a href="#7-1-研究限制" class="headerlink" title="7.1 研究限制"></a>7.1 研究限制</h3><p>本文不主張以下說法：</p>
+<ul>
+<li><code>RAG</code> 已經過時。</li>
+<li>所有主流模型都已經是成熟 agent。</li>
+<li>工具調用可靠性已由模型本身完全解決。</li>
+</ul>
+<p>更穩健的說法應是：在 2023–2026 的技術脈絡中，使用者需求已從知識問答擴展為工具調用、長期狀態管理與真實任務執行；在這種需求下，模型能力與系統架構都必須同步演進，而 <code>RAG</code> 則被重新安置到更大的系統中。</p>
+<h3 id="7-2-結論"><a href="#7-2-結論" class="headerlink" title="7.2 結論"></a>7.2 結論</h3><p>本文的核心結論是：<strong>早期 RAG 之所以在後來被重新安置到 agent runtime 中，不是因為檢索失去價值，而是因為使用者需求已不再停留於知識問答，而擴展到工具調用、長期狀態管理與真實任務執行；在這種需求下，模型能力與系統架構都必須同步演進。</strong></p>
+<p>因此，理解 <code>OpenClaw</code> 或其他本地 agent 系統時，不應把它們簡化成「偏離 RAG」的特例，而應把它們看成這條更大脈絡中的結果：當需求變了，模型與架構都變了，而 retrieval 也因此被重新定位。本篇負責說明這條脈絡如何成立，下一篇將進一步說明 <code>OpenClaw</code> 如何在具體系統設計上體現這條脈絡。</p>
+<h2 id="參考資料"><a href="#參考資料" class="headerlink" title="參考資料"></a>參考資料</h2><ol>
+<li>Patrick Lewis et al., <em>Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks</em>, arXiv, 2020. <a href="https://arxiv.org/abs/2005.11401">https://arxiv.org/abs/2005.11401</a></li>
+<li><em>Fine Tuning vs. Retrieval Augmented Generation for Less Popular Knowledge</em>, arXiv, 2024. <a href="https://arxiv.org/abs/2403.01432">https://arxiv.org/abs/2403.01432</a></li>
+<li>Shunyu Yao et al., <em>ReAct: Synergizing Reasoning and Acting in Language Models</em>, arXiv / ICLR, 2022/2023. <a href="https://arxiv.org/abs/2210.03629">https://arxiv.org/abs/2210.03629</a></li>
+<li>Timo Schick et al., <em>Toolformer: Language Models Can Teach Themselves to Use Tools</em>, arXiv, 2023. <a href="https://arxiv.org/abs/2302.04761">https://arxiv.org/abs/2302.04761</a></li>
+<li>Shishir G. Patil et al., <em>Gorilla: Large Language Model Connected with Massive APIs</em>, arXiv, 2023. <a href="https://arxiv.org/abs/2305.15334">https://arxiv.org/abs/2305.15334</a></li>
+<li>Yifan Song et al., <em>RestGPT: Connecting Large Language Models with Real-World RESTful APIs</em>, arXiv, 2023. <a href="https://arxiv.org/abs/2306.06624">https://arxiv.org/abs/2306.06624</a></li>
+<li>Yaqun Qin et al., <em>ToolLLM: Facilitating Large Language Models to Master 16000+ Real-world APIs</em>, arXiv, 2023. <a href="https://arxiv.org/abs/2307.16789">https://arxiv.org/abs/2307.16789</a></li>
+<li>Boyuan Li et al., <em>API-Bank: A Comprehensive Benchmark for Tool-Augmented LLMs</em>, arXiv, 2023. <a href="https://arxiv.org/abs/2304.08244">https://arxiv.org/abs/2304.08244</a></li>
+<li>Akari Asai et al., <em>Self-RAG: Learning to Retrieve, Generate, and Critique through Self-Reflection</em>, arXiv, 2023. <a href="https://arxiv.org/abs/2310.11511">https://arxiv.org/abs/2310.11511</a></li>
+<li>Xingyao Wang et al., <em>Executable Code Actions Elicit Better LLM Agents</em>, arXiv / ICML, 2024. <a href="https://arxiv.org/abs/2402.01030">https://arxiv.org/abs/2402.01030</a></li>
+<li>Jacob Andreas et al., <em>MRKL Systems: A modular, neuro-symbolic architecture that combines large language models, external knowledge sources and discrete reasoning</em>, arXiv, 2022. <a href="https://arxiv.org/abs/2205.00445">https://arxiv.org/abs/2205.00445</a></li>
+<li>Shen et al., <em>HuggingGPT: Solving AI Tasks with ChatGPT and its Friends in Hugging Face</em>, arXiv, 2023. <a href="https://arxiv.org/abs/2303.17580">https://arxiv.org/abs/2303.17580</a></li>
+<li>Wu et al., <em>AutoGen: Enabling Next-Gen LLM Applications via Multi-Agent Conversation</em>, arXiv, 2023. <a href="https://arxiv.org/abs/2308.08155">https://arxiv.org/abs/2308.08155</a></li>
+<li>OpenAI, <em>Function calling and other API updates</em>, 2023. <a href="https://openai.com/index/function-calling-and-other-api-updates/">https://openai.com/index/function-calling-and-other-api-updates/</a></li>
+<li>OpenAI, <em>Introducing Structured Outputs in the API</em>, 2024. <a href="https://openai.com/index/introducing-structured-outputs-in-the-api/">https://openai.com/index/introducing-structured-outputs-in-the-api/</a></li>
+<li>Anthropic, <em>Computer use</em>, docs. <a href="https://docs.anthropic.com/en/docs/agents-and-tools/computer-use">https://docs.anthropic.com/en/docs/agents-and-tools/computer-use</a></li>
+</ol>
+]]></content>
+      <categories>
+        <category>AI Agent</category>
+      </categories>
+      <tags>
+        <tag>OpenClaw</tag>
+        <tag>RAG</tag>
+        <tag>Agent Runtime</tag>
+        <tag>LLM</tag>
+      </tags>
+  </entry>
+  <entry>
+    <title>OpenClaw 研究系列（二）：OpenClaw 的本地知識儲存為什麼偏離早期 RAG 發展路線</title>
+    <url>/2026/12/06/openclaw-series-02-local-knowledge-storage-vs-early-rag/</url>
+    <content><![CDATA[<blockquote>
+<p><strong>OpenClaw 本地知識儲存與 RAG 演進研究系列</strong></p>
+<ol>
+<li><a href="/2026/12/06/openclaw-series-01-model-evolution-rag-to-agent-runtime/">模型能力演進如何促成 RAG 向 Agent Runtime 轉向</a></li>
+<li><strong>（本篇）</strong> OpenClaw 的本地知識儲存為什麼偏離早期 RAG 發展路線</li>
+<li><a href="/2026/12/06/openclaw-series-03-decoupling-vector-first-retrieval/">OpenClaw 如何擺脫早期 RAG 的向量優先檢索依賴（技術拆解）</a></li>
+</ol>
+</blockquote>
+<p><em>副標題：主報告；從需求擴張、模型能力演進與 Agent Runtime 架構演進觀察 OpenClaw</em></p>
+<h2 id="摘要"><a href="#摘要" class="headerlink" title="摘要"></a>摘要</h2><p>本文要回答的問題是：<code>OpenClaw</code> 的本地知識儲存，為什麼看起來偏離了早期 <code>RAG</code> 的標準技術路線。本文的核心結論是，這種偏離並不是因為 <code>OpenClaw</code> 放棄了檢索或反對 <code>RAG</code>，而是因為 2023–2026 年間三條變化逐步匯流：</p>
+<ol>
+<li>使用者需求從知識問答擴展到工具調用、長期狀態管理與真實任務執行；</li>
+<li>基礎模型因應這些需求而逐步強化 <code>reasoning-and-acting</code>、工具調用、結構化輸出與 agent loop 能力；</li>
+<li><code>RAG</code> 與上層系統架構也因此從早期 <code>embedding + vector index + retrieve-then-generate</code>，演進為 <code>hybrid retrieval + reranking + context construction + adaptive retrieval</code> 與更完整的 <code>agent runtime</code>。</li>
+</ol>
+<p>在這樣的背景下，<code>OpenClaw</code> 的本地知識儲存自然不再以向量索引作為唯一核心，而轉向 <code>workspace-first</code>、<code>Markdown-first</code>、<code>context-aware</code>、<code>session-aware</code> 的設計。關於這條需求驅動的模型能力演進脈絡，詳見系列第一篇<a href="/2026/12/06/openclaw-series-01-model-evolution-rag-to-agent-runtime/">〈模型能力演進如何促成 RAG 向 Agent Runtime 轉向〉</a>。</p>
+<span id="more"></span>
+
+<h2 id="一、研究問題、方法與證據分層"><a href="#一、研究問題、方法與證據分層" class="headerlink" title="一、研究問題、方法與證據分層"></a>一、研究問題、方法與證據分層</h2><p>本文研究的不是「<code>OpenClaw</code> 是不是 <code>RAG</code>」，而是「當 <code>OpenClaw</code> 作為一個本地優先的 personal AI assistant / agent runtime 時，它的本地知識儲存為什麼不再遵循早期 <code>RAG</code> 的典型產品化路線」。本篇聚焦於 <code>OpenClaw</code> 個案本身；需求如何推動模型能力與系統架構共同演進，則由系列第一篇<a href="/2026/12/06/openclaw-series-01-model-evolution-rag-to-agent-runtime/">〈模型能力演進如何促成 RAG 向 Agent Runtime 轉向〉</a>提供較完整的文獻回顧。</p>
+<p>為避免把不同年代的研究與實作混成單一時間層，本文採三層證據分法：</p>
+<ul>
+<li><code>奠基文獻（2019–2021）</code>：用來定義早期 <code>RAG</code> 與 early retrieval pipeline 的標準樣貌，例如 <code>RAG</code> 本身與 reranking 基線。[1][6]</li>
+<li><code>轉折文獻（2022–2024）</code>：用來說明 <code>RAG</code> 從 vector-first 走向 hybrid / adaptive / graph / reflective retrieval，同時模型開始進入 reasoning-and-acting 與 tool use 階段。[3][7][8][9][10][11][12][20][21][22][23]</li>
+<li><code>現況證據（2024–2026）</code>：以 <code>OpenClaw</code> 官方文件與 provider 官方文件為主，用來描述 agent/runtime 與 computer-use 產品化背景。[13][14][15][16][17][18][19][24]</li>
+</ul>
+<p>本文引用的知識均再次透過網路檢索與原始來源比對；優先採用 <code>arXiv</code>、<code>ACL Anthology</code>、<code>ICLR</code>、<code>ICML</code>、<code>NeurIPS</code>、<code>EMNLP</code> 等學術來源，只有當學術文獻不足以描述產品化介面時，才使用 OpenAI、Anthropic 與 OpenClaw 官方文件補強。</p>
+<h2 id="二、RAG-技術演進"><a href="#二、RAG-技術演進" class="headerlink" title="二、RAG 技術演進"></a>二、RAG 技術演進</h2><h3 id="2-1-早期-RAG-的標準模型"><a href="#2-1-早期-RAG-的標準模型" class="headerlink" title="2.1 早期 RAG 的標準模型"></a>2.1 早期 RAG 的標準模型</h3><p><code>Lewis et al., 2020</code> 將 <code>RAG</code> 定義為結合「參數記憶」與「非參數記憶」的生成架構。其核心思想是：把模型本身保留為語言生成器，把外部知識放在可更新的檢索索引中，必要時再檢索進 prompt。[1] 這個架構解決了兩個早期大型語言模型的痛點：一是知識更新困難，二是決策缺乏可追溯性。因此，<code>RAG</code> 很快成為私有知識問答、企業文件搜尋與知識增強型聊天系統的基礎路線。</p>
+<p>後續研究也支持 <code>RAG</code> 在冷門、長尾或更新頻繁知識上的價值。<code>Fine Tuning vs. Retrieval Augmented Generation for Less Popular Knowledge</code> 指出，對於較不熱門、模型預訓練中較不充分覆蓋的知識點，<code>RAG</code> 的優勢更為明顯。[2] 這說明外部檢索並非暫時性補丁，而是對知識更新問題的一個長期有效解法。</p>
+<h3 id="2-2-從-vector-first-到-hybrid-retrieval"><a href="#2-2-從-vector-first-到-hybrid-retrieval" class="headerlink" title="2.2 從 vector-first 到 hybrid retrieval"></a>2.2 從 vector-first 到 hybrid retrieval</h3><p>早期 <code>RAG</code> 經常將 dense retrieval 視為預設核心，但很快出現限制。語義相似檢索對自然語言概念匹配很好，卻不總能穩定命中代碼、錯誤碼、版本號、檔名、人名、精確術語等高訊號 token。這使得 sparse / lexical retrieval 再次回到中心。</p>
+<p><code>On Complementarity Objectives for Hybrid Retrieval</code> 直接指出，sparse 與 dense 的關係不應被理解為單向補強，而是互補訊號的組合問題；如果系統只把 dense 當成 sparse 的補丁，往往無法發揮真正 hybrid retrieval 的優勢。[3] <code>Combining Lexical and Dense Retrieval for Computationally Efficient Multi-hop Question Answering</code> 則顯示，在多跳問答等接近 <code>RAG</code> 使用情境的任務裡，lexical 與 dense 的混合能在效果與成本之間取得更好的平衡。[4] <code>COIL</code> 類研究更進一步證明，即使 neural retrieval 已很強，exact lexical match 依然具有不可替代性。[5]</p>
+<p>因此，今天較穩定的結論不是「向量檢索勝出」，而是 <code>retrieval</code> 變成多訊號融合工程：BM25、dense vectors、metadata filtering、query rewriting 與 reranking 開始共同決定系統品質。</p>
+<h3 id="2-3-Reranking、context-construction-與-adaptive-retrieval"><a href="#2-3-Reranking、context-construction-與-adaptive-retrieval" class="headerlink" title="2.3 Reranking、context construction 與 adaptive retrieval"></a>2.3 Reranking、context construction 與 adaptive retrieval</h3><p><code>Passage Re-ranking with BERT</code> 雖不是為 generative <code>RAG</code> 所寫，但它建立了今日高品質 <code>RAG</code> 系統的基本範式：先高召回，再高精排。[6] 這使現代 <code>RAG</code> 更像 <code>retrieve -&gt; rerank -&gt; context assemble -&gt; generate</code> 的多階段管線。</p>
+<p>Anthropic 的 <code>Contextual Retrieval</code> 進一步提出，若只對孤立 chunk 做向量化，會失去原始文件脈絡；為 chunk 補上整份文件的上下文，再結合 contextual embeddings、BM25 與 reranking，可以明顯改善 retrieval failure rate。[7] 儘管這屬工程報告而非同行評審論文，但與近年的學術趨勢相互印證：<code>RAG</code> 的難點已從單純找相似片段，轉向找回帶有正確脈絡的知識單位。</p>
+<h3 id="2-4-GraphRAG、reflective-retrieval-與記憶系統化"><a href="#2-4-GraphRAG、reflective-retrieval-與記憶系統化" class="headerlink" title="2.4 GraphRAG、reflective retrieval 與記憶系統化"></a>2.4 GraphRAG、reflective retrieval 與記憶系統化</h3><p><code>From Local to Global: A Graph RAG Approach to Query-Focused Summarization</code> 指出，傳統 <code>RAG</code> 在 global questions 上容易失效，因為那類問題更像 query-focused summarization，而不是單次顯式檢索。[8] <code>Active Retrieval Augmented Generation</code> 進一步表明，檢索可以在生成過程中動態發生，而非只在最前面做一次。[9] <code>Lost in the Middle</code> 則說明長上下文並未消滅 <code>RAG</code>；模型對長上下文資訊的利用存在明顯位置偏差。[10]</p>
+<p>另一方面，<code>MemGPT</code> 與 <code>HippoRAG</code> 則把問題更進一步提升到「記憶管理」層次：前者以類作業系統方式處理多層記憶，[11] 後者以 knowledge graph 與 Personalized PageRank 支撐多跳長期記憶整合。[12] 這表示 <code>RAG</code> 的問題定義本身正在擴張：不再只是如何檢索文件，而是如何管理 agent 的可持久狀態與知識層次。</p>
+<h2 id="三、模型能力演進：從文本生成器到-agent-oriented-foundation-model"><a href="#三、模型能力演進：從文本生成器到-agent-oriented-foundation-model" class="headerlink" title="三、模型能力演進：從文本生成器到 agent-oriented foundation model"></a>三、模型能力演進：從文本生成器到 agent-oriented foundation model</h2><p>本節是理解主報告的關鍵背景。若只看 <code>RAG</code> 技術演進，仍不足以解釋為何像 <code>OpenClaw</code> 這樣的系統會把 retrieval 重新安置為子系統；還需要看到：當需求從知識問答擴張到工具調用、長期狀態管理與真實任務執行時，基礎模型本身也開始回應這些需求而產生能力轉向。更完整的文獻回顧見系列第一篇<a href="/2026/12/06/openclaw-series-01-model-evolution-rag-to-agent-runtime/">〈模型能力演進如何促成 RAG 向 Agent Runtime 轉向〉</a>。</p>
+<h3 id="3-1-從推理到推理加行動"><a href="#3-1-從推理到推理加行動" class="headerlink" title="3.1 從推理到推理加行動"></a>3.1 從推理到推理加行動</h3><p><code>ReAct</code> 是這條脈絡中的關鍵起點。它證明模型可以在推理過程中交錯產生 reasoning traces 與 task-specific actions，並透過外部介面如 Wikipedia API 取得額外資訊。[20] 這意味著檢索不再只是生成之前的前處理，而是可被嵌入 agent loop 的一步。</p>
+<p><code>Toolformer</code> 進一步證明，模型可以學會何時呼叫工具、如何填參數，以及如何將結果併回後續生成。[21] <code>Gorilla</code> 則把這件事推到真實 API 生態：模型的能力不只是「知道答案」，而是要準確產生 API 呼叫、跟上文件變化，並在與 document retriever 結合時降低 hallucinated usage。[22]</p>
+<h3 id="3-2-從固定式-RAG-到按需檢索與自我反思"><a href="#3-2-從固定式-RAG-到按需檢索與自我反思" class="headerlink" title="3.2 從固定式 RAG 到按需檢索與自我反思"></a>3.2 從固定式 RAG 到按需檢索與自我反思</h3><p><code>Self-RAG</code> 幾乎是本報告最重要的橋樑文獻之一。它直接指出，固定地檢索固定數量 passages 會損害模型靈活性，因此提出一個能按需檢索、生成並自我批判的統一架構。[23] 這非常適合解釋「早期 <code>RAG</code> 為何後來轉向」：不是因為檢索無用，而是因為檢索被重新納入模型自己的控制迴路中。</p>
+<h3 id="3-3-從工具使用到更一般化的動作空間"><a href="#3-3-從工具使用到更一般化的動作空間" class="headerlink" title="3.3 從工具使用到更一般化的動作空間"></a>3.3 從工具使用到更一般化的動作空間</h3><p>除了工具調用本身，模型也逐步被推向更一般化的 action space。<code>Executable Code Actions Elicit Better LLM Agents</code> 指出，agent action 不一定要侷限在 JSON 或預定義函式格式中，也可以用可執行程式碼作為統一動作空間；這代表模型與 runtime 的介面正在一般化，工具與動作不再只是固定 slots，而是可組合、可修正、可多輪執行的行為空間。[24]</p>
+<p>這條脈絡的重要性在於：當模型開始回應更複雜的任務需求，retrieval 就更難維持作為應用主體的地位，而更像可被調用的 primitive。系列第一篇對此有更完整的文獻回顧，並補充 <code>RestGPT</code>、<code>ToolLLM</code>、<code>API-Bank</code>、<code>MRKL</code>、<code>HuggingGPT</code>、<code>AutoGen</code>、<code>OpenAI Structured Outputs</code> 與 <code>Anthropic Computer Use</code> 等來源。</p>
+<h2 id="四、Agent-Runtime-架構演進"><a href="#四、Agent-Runtime-架構演進" class="headerlink" title="四、Agent Runtime 架構演進"></a>四、Agent Runtime 架構演進</h2><p><code>RAG</code> 主要解決的是「如何在回答前取得相關外部知識」；但 agent runtime 要解決的問題遠大於此。當系統從問答工具演變為長期運作的個人助理，它就必須處理一系列 <code>RAG</code> 本身沒有正面面對的結構性問題：</p>
+<ul>
+<li><code>session continuity</code>：不同對話、不同群組、不同裝置與不同通道之間，哪些上下文應共享，哪些必須隔離。</li>
+<li><code>tool use</code>：模型不只是回答，而是要操作外部工具、讀寫檔案、與系統環境互動。</li>
+<li><code>workspace state</code>：許多關鍵資訊不是透過檢索才出現，而是每次執行都要直接進 prompt 的 bootstrap context。</li>
+<li><code>skills</code>：不只是知識要被召回，能力、操作規則與工作方式也要按需載入。</li>
+<li><code>memory write-back</code>：助理需要把重要資訊寫入持久層，而不只是被動查詢。</li>
+<li><code>device and channel integration</code>：系統要透過不同 transport 接收訊息，並與不同裝置維持統一控制平面。</li>
+</ul>
+<p>在這個層級下，retrieval 會自然退居為 supporting subsystem。它當然仍重要，但不再構成產品的唯一中心，而是與 session store、prompt assembly、tool results、workspace files、skills registry、compaction policy 等共同構成 runtime 的一部分。從這個角度看，<code>OpenClaw</code> 正屬於這條演進路線。</p>
+<h2 id="五、OpenClaw-的系統定位與運作流程"><a href="#五、OpenClaw-的系統定位與運作流程" class="headerlink" title="五、OpenClaw 的系統定位與運作流程"></a>五、OpenClaw 的系統定位與運作流程</h2><h3 id="5-1-OpenClaw-的官方定位"><a href="#5-1-OpenClaw-的官方定位" class="headerlink" title="5.1 OpenClaw 的官方定位"></a>5.1 OpenClaw 的官方定位</h3><p><code>OpenClaw</code> 官方 <code>README</code> 直接定義它是 <code>personal AI assistant</code>，並且明白寫道：<code>The Gateway is just the control plane — the product is the assistant.</code>[13] 這句話非常重要，因為它直接說明：<code>Gateway</code> 只是控制平面，<code>OpenClaw</code> 的產品本體不是某個底層記憶庫，也不是某個 local search engine，而是助理本身。</p>
+<p><code>VISION.md</code> 也同樣強調，<code>OpenClaw</code> 的方向是做一個能在真實裝置、真實通道上執行任務的個人助理，優先關注安全、穩定、setup reliability、跨平台與 computer-use capability。[14]</p>
+<h3 id="5-2-OpenClaw-的整體運作流程"><a href="#5-2-OpenClaw-的整體運作流程" class="headerlink" title="5.2 OpenClaw 的整體運作流程"></a>5.2 OpenClaw 的整體運作流程</h3><p>根據官方架構文件，<code>OpenClaw</code> 的執行流程可以概括為：</p>
+<figure class="highlight plaintext"><table><tr><td class="code"><pre><span class="line">channels / apps / WebChat / CLI / nodes</span><br><span class="line">    -&gt; Gateway</span><br><span class="line">    -&gt; agent runtime</span><br><span class="line">    -&gt; tools / skills / workspace / memory / nodes</span><br><span class="line">    -&gt; response back to originating channel or UI</span><br></pre></td></tr></table></figure>
+
+<p><code>Gateway</code> 是單一長生命週期控制平面，維持所有 messaging surfaces、WebSocket API、events、canvas host 與 nodes 連線。[15] CLI、Web UI、macOS app、iOS/Android nodes 都連到同一個 WebSocket 服務。真正的 agent loop 則是：<code>intake -&gt; context assembly -&gt; model inference -&gt; tool execution -&gt; streaming replies -&gt; persistence</code>。[16]</p>
+<p>這個流程本身就顯示，<code>OpenClaw</code> 的問題定義不是「如何查某份文件」，而是「如何讓一個助理系統在多個入口點上持續運作」。</p>
+<h3 id="5-3-Session、system-prompt、workspace-與-skills"><a href="#5-3-Session、system-prompt、workspace-與-skills" class="headerlink" title="5.3 Session、system prompt、workspace 與 skills"></a>5.3 Session、system prompt、workspace 與 skills</h3><p>官方文件指出，<code>OpenClaw</code> 把 <code>session</code> 視為 gateway-owned 的核心狀態。不同 direct chats、group chats、threads 會映射到不同 session key；在多使用者 DM 場景下，若仍使用預設共享 main session，會有上下文洩漏風險，因此系統提供更細粒度的隔離策略。[17]</p>
+<p><code>OpenClaw</code> 的 system prompt 是系統自己組裝的，不沿用外部 runtime 預設 prompt。其內容至少包含 tooling、安全提示、skills list、workspace、runtime、時間資訊與 injected workspace files。[18] <code>AGENTS.md</code>、<code>SOUL.md</code>、<code>TOOLS.md</code>、<code>IDENTITY.md</code>、<code>USER.md</code>、<code>MEMORY.md</code> 等檔案會直接注入 context window，而不是等到需要時才由相似度搜索召回。[18]</p>
+<p>Skills 部分則採 on-demand loading：base prompt 只放可用 skills 的名稱、描述與位置，真正內容在需要時再讀取 <code>SKILL.md</code>。[18] 因此，<code>OpenClaw</code> 的知識組織方式同時包含「預先注入的長期狀態」與「按需讀取的能力模組」。</p>
+<h2 id="六、OpenClaw-的本地知識儲存為什麼偏離早期-RAG-發展路線"><a href="#六、OpenClaw-的本地知識儲存為什麼偏離早期-RAG-發展路線" class="headerlink" title="六、OpenClaw 的本地知識儲存為什麼偏離早期 RAG 發展路線"></a>六、OpenClaw 的本地知識儲存為什麼偏離早期 RAG 發展路線</h2><h3 id="6-1-source-of-truth-是-Markdown-workspace，而不是向量索引"><a href="#6-1-source-of-truth-是-Markdown-workspace，而不是向量索引" class="headerlink" title="6.1 source of truth 是 Markdown workspace，而不是向量索引"></a>6.1 source of truth 是 Markdown workspace，而不是向量索引</h3><p><code>OpenClaw</code> memory 文件第一句就明確寫道：<code>OpenClaw memory is plain Markdown in the agent workspace. The files are the source of truth; the model only &quot;remembers&quot; what gets written to disk.</code>[19] 這個設計與早期 <code>RAG</code> 的主流直覺不同。經典 <code>RAG</code> 常把「向量索引中可檢索的 chunks」當作外部知識的實際表徵；<code>OpenClaw</code> 則把 Markdown 檔案視為唯一真實記憶，檢索索引只是衍生層。</p>
+<h3 id="6-2-它是-workspace-first-Markdown-first，而不是-vector-first"><a href="#6-2-它是-workspace-first-Markdown-first，而不是-vector-first" class="headerlink" title="6.2 它是 workspace-first / Markdown-first，而不是 vector-first"></a>6.2 它是 workspace-first / Markdown-first，而不是 vector-first</h3><p>官方 memory 模型採兩層結構：<code>memory/YYYY-MM-DD.md</code> 作為 append-only 日誌，<code>MEMORY.md</code> 作為策展式長期記憶。[19] 這些檔案存在於 workspace 中，屬於 agent 的持久化生活空間，而不是獨立於 runtime 的檢索庫。再加上 <code>AGENTS.md</code>、<code>SOUL.md</code>、<code>IDENTITY.md</code> 等 bootstrap 檔案同樣是 workspace-based，<code>OpenClaw</code> 的知識系統本質上是 <code>workspace-first</code>。</p>
+<h3 id="6-3-它區分-context、memory-與-session-state"><a href="#6-3-它區分-context、memory-與-session-state" class="headerlink" title="6.3 它區分 context、memory 與 session state"></a>6.3 它區分 context、memory 與 session state</h3><p><code>OpenClaw</code> 官方定義裡，<code>context</code> 是每次 run 真正送進模型的內容；<code>memory</code> 是可持久化、可稍後載入的內容；而 <code>session</code> 又是一個獨立維度，負責不同 transport 與不同對話邊界下的狀態延續。[17][19] 這種分層與早期 <code>RAG</code> 將「外部知識 = 被檢索進 prompt 的內容」的單層理解不同。</p>
+<h3 id="6-4-它的記憶是可寫回、可整理、可重建的"><a href="#6-4-它的記憶是可寫回、可整理、可重建的" class="headerlink" title="6.4 它的記憶是可寫回、可整理、可重建的"></a>6.4 它的記憶是可寫回、可整理、可重建的</h3><p><code>OpenClaw</code> 不只支援 <code>memory_search</code>，也明確要求 agent 在需要時把重要資訊寫進 <code>MEMORY.md</code> 或每日記錄檔。[19] 文件甚至提供 pre-compaction memory flush：當 session 接近自動 compact 時，系統會提醒模型在摘要舊上下文前，先把值得保留的資訊寫回 durable memory。[19]</p>
+<h3 id="6-5-向量搜尋在-OpenClaw-裡只是-recall-acceleration"><a href="#6-5-向量搜尋在-OpenClaw-裡只是-recall-acceleration" class="headerlink" title="6.5 向量搜尋在 OpenClaw 裡只是 recall acceleration"></a>6.5 向量搜尋在 OpenClaw 裡只是 recall acceleration</h3><p><code>OpenClaw</code> 確實支援向量記憶搜尋，也提供 <code>memory_search</code>，而且支援 hybrid search、BM25、MMR、temporal decay 與 <code>QMD</code> 這類 <code>BM25 + vectors + reranking</code> 本地方案。[19] 但從官方文件來看，這些能力全部都建立在 Markdown canonical store 之上。換句話說，向量檢索在 <code>OpenClaw</code> 裡的角色，是加速 semantic recall，而不是取代 workspace-based source of truth。</p>
+<h3 id="6-6-偏離早期-RAG-的真正原因"><a href="#6-6-偏離早期-RAG-的真正原因" class="headerlink" title="6.6 偏離早期 RAG 的真正原因"></a>6.6 偏離早期 RAG 的真正原因</h3><p>因此，<code>OpenClaw</code> 的本地知識儲存之所以偏離早期 <code>RAG</code>，不是單一因素造成，而是三條變化疊加的結果：</p>
+<ul>
+<li><code>RAG</code> 本身已從單一向量召回走向多階段 retrieval engineering。</li>
+<li>使用者需求已從知識問答擴展到工具調用、長期狀態管理與真實任務執行。</li>
+<li>模型本身也因應這些需求而逐步具備 tool use、adaptive retrieval、structured action 與 agent loop 能力。[20][21][22][23][24]</li>
+</ul>
+<p>在這個三重背景下，知識儲存自然不能只理解為「檢索某些文檔回答問題」，而更接近支撐整個 runtime 的 <code>memory substrate</code>。</p>
+<h2 id="七、結論與系列分工"><a href="#七、結論與系列分工" class="headerlink" title="七、結論與系列分工"></a>七、結論與系列分工</h2><p><code>OpenClaw</code> 的本地知識儲存之所以偏離早期 <code>RAG</code> 發展路線，不是因為它放棄 <code>RAG</code>，而是因為它將 <code>RAG</code> 重新安置到 agent memory 子系統之中。更精確地說，早期 <code>RAG</code> 之所以在後來被重新安置到 agent runtime 中，不是因為檢索失去價值，而是因為使用者需求已不再停留於知識問答，而擴展到工具調用、長期狀態管理與真實任務執行；在這種需求下，模型能力與系統架構都必須同步演進。<code>OpenClaw</code> 正是這條脈絡下的具體實作。</p>
+<p>接下來在系列第三篇<a href="/2026/12/06/openclaw-series-03-decoupling-vector-first-retrieval/">〈OpenClaw 如何擺脫早期 RAG 的向量優先檢索依賴〉</a>中，會更細緻地拆解 <code>OpenClaw</code> 如何在實作層區分 <code>canonical store</code>、<code>derived index</code>、<code>hybrid retrieval</code> 與 <code>QMD</code> sidecar。</p>
+<h2 id="參考資料"><a href="#參考資料" class="headerlink" title="參考資料"></a>參考資料</h2><ol>
+<li>Patrick Lewis et al., <em>Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks</em>, arXiv, 2020. <a href="https://arxiv.org/abs/2005.11401">https://arxiv.org/abs/2005.11401</a></li>
+<li><em>Fine Tuning vs. Retrieval Augmented Generation for Less Popular Knowledge</em>, arXiv, 2024. <a href="https://arxiv.org/abs/2403.01432">https://arxiv.org/abs/2403.01432</a></li>
+<li><em>On Complementarity Objectives for Hybrid Retrieval</em>, ACL Anthology, 2023. <a href="https://aclanthology.org/2023.acl-long.746/">https://aclanthology.org/2023.acl-long.746/</a></li>
+<li><em>Combining Lexical and Dense Retrieval for Computationally Efficient Multi-hop Question Answering</em>, ACL Anthology, 2021. <a href="https://aclanthology.org/2021.sustainlp-1.7/">https://aclanthology.org/2021.sustainlp-1.7/</a></li>
+<li><em>COIL: Revisit Exact Lexical Match in Information Retrieval with Contextualized Inverted List</em>, ACL Anthology, 2021. <a href="https://aclanthology.org/2021.naacl-main.241/">https://aclanthology.org/2021.naacl-main.241/</a></li>
+<li>Rodrigo Nogueira, Kyunghyun Cho, <em>Passage Re-ranking with BERT</em>, arXiv, 2019. <a href="https://arxiv.org/abs/1901.04085">https://arxiv.org/abs/1901.04085</a></li>
+<li>Anthropic, <em>Introducing Contextual Retrieval</em>, 2024. <a href="https://www.anthropic.com/engineering/contextual-retrieval">https://www.anthropic.com/engineering/contextual-retrieval</a></li>
+<li>Darren Edge et al., <em>From Local to Global: A Graph RAG Approach to Query-Focused Summarization</em>, arXiv, 2024. <a href="https://arxiv.org/abs/2404.16130">https://arxiv.org/abs/2404.16130</a></li>
+<li>Zhengbao Jiang et al., <em>Active Retrieval Augmented Generation</em>, arXiv, 2023. <a href="https://arxiv.org/abs/2305.06983">https://arxiv.org/abs/2305.06983</a></li>
+<li>Nelson F. Liu et al., <em>Lost in the Middle: How Language Models Use Long Contexts</em>, arXiv, 2023. <a href="https://arxiv.org/abs/2307.03172">https://arxiv.org/abs/2307.03172</a></li>
+<li>Charles Packer et al., <em>MemGPT: Towards LLMs as Operating Systems</em>, arXiv, 2023. <a href="https://arxiv.org/abs/2310.08560">https://arxiv.org/abs/2310.08560</a></li>
+<li>Bernal Jimenez Gutierrez et al., <em>HippoRAG: Neurobiologically Inspired Long-Term Memory for Large Language Models</em>, arXiv, 2024. <a href="https://arxiv.org/abs/2405.14831">https://arxiv.org/abs/2405.14831</a></li>
+<li>OpenClaw README. <a href="https://raw.githubusercontent.com/openclaw/openclaw/main/README.md">https://raw.githubusercontent.com/openclaw/openclaw/main/README.md</a></li>
+<li>OpenClaw VISION. <a href="https://raw.githubusercontent.com/openclaw/openclaw/main/VISION.md">https://raw.githubusercontent.com/openclaw/openclaw/main/VISION.md</a></li>
+<li>OpenClaw Docs, <em>Gateway architecture</em>. <a href="https://docs.openclaw.ai/concepts/architecture">https://docs.openclaw.ai/concepts/architecture</a></li>
+<li>OpenClaw Docs, <em>Agent loop</em>. <a href="https://docs.openclaw.ai/concepts/agent-loop">https://docs.openclaw.ai/concepts/agent-loop</a></li>
+<li>OpenClaw Docs, <em>Session Management</em>. <a href="https://docs.openclaw.ai/concepts/session">https://docs.openclaw.ai/concepts/session</a></li>
+<li>OpenClaw Docs, <em>System Prompt</em>. <a href="https://docs.openclaw.ai/concepts/system-prompt">https://docs.openclaw.ai/concepts/system-prompt</a></li>
+<li>OpenClaw Docs, <em>Memory</em>. <a href="https://docs.openclaw.ai/concepts/memory">https://docs.openclaw.ai/concepts/memory</a></li>
+<li>Shunyu Yao et al., <em>ReAct: Synergizing Reasoning and Acting in Language Models</em>, arXiv, 2022/2023. <a href="https://arxiv.org/abs/2210.03629">https://arxiv.org/abs/2210.03629</a></li>
+<li>Timo Schick et al., <em>Toolformer: Language Models Can Teach Themselves to Use Tools</em>, arXiv, 2023. <a href="https://arxiv.org/abs/2302.04761">https://arxiv.org/abs/2302.04761</a></li>
+<li>Shishir G. Patil et al., <em>Gorilla: Large Language Model Connected with Massive APIs</em>, arXiv, 2023. <a href="https://arxiv.org/abs/2305.15334">https://arxiv.org/abs/2305.15334</a></li>
+<li>Akari Asai et al., <em>Self-RAG: Learning to Retrieve, Generate, and Critique through Self-Reflection</em>, arXiv, 2023. <a href="https://arxiv.org/abs/2310.11511">https://arxiv.org/abs/2310.11511</a></li>
+<li>Xingyao Wang et al., <em>Executable Code Actions Elicit Better LLM Agents</em>, arXiv / ICML, 2024. <a href="https://arxiv.org/abs/2402.01030">https://arxiv.org/abs/2402.01030</a></li>
+</ol>
+]]></content>
+      <categories>
+        <category>AI Agent</category>
+      </categories>
+      <tags>
+        <tag>OpenClaw</tag>
+        <tag>RAG</tag>
+        <tag>Agent Runtime</tag>
+        <tag>Knowledge Storage</tag>
+      </tags>
+  </entry>
+  <entry>
+    <title>OpenClaw 研究系列（三）：OpenClaw 如何擺脫早期 RAG 的向量優先檢索依賴（技術拆解）</title>
+    <url>/2026/12/06/openclaw-series-03-decoupling-vector-first-retrieval/</url>
+    <content><![CDATA[<blockquote>
+<p><strong>OpenClaw 本地知識儲存與 RAG 演進研究系列</strong></p>
+<ol>
+<li><a href="/2026/12/06/openclaw-series-01-model-evolution-rag-to-agent-runtime/">模型能力演進如何促成 RAG 向 Agent Runtime 轉向</a></li>
+<li><a href="/2026/12/06/openclaw-series-02-local-knowledge-storage-vs-early-rag/">OpenClaw 的本地知識儲存為什麼偏離早期 RAG 發展路線</a></li>
+<li><strong>（本篇）</strong> OpenClaw 如何擺脫早期 RAG 的向量優先檢索依賴（技術拆解）</li>
+</ol>
+</blockquote>
+<p><em>本篇為延伸技術拆解筆記，聚焦於 OpenClaw 現行實作中 <code>canonical store</code>、<code>derived index</code>、混合檢索與上下文分層的具體設計。</em></p>
+<h2 id="研究問題"><a href="#研究問題" class="headerlink" title="研究問題"></a>研究問題</h2><p>本篇不主張 <code>OpenClaw</code> 完全不使用向量，也不主張它完全排除了任何形式的本地向量儲存層。更精確的研究問題是：</p>
+<p><strong>OpenClaw 如何擺脫早期 RAG 對向量優先檢索的依賴，並透過 Markdown canonical store、混合檢索、派生索引與上下文分層，改善本地知識查找的延遲、可控性與可重建性？</strong></p>
+<span id="more"></span>
+
+<h2 id="一、命題界定"><a href="#一、命題界定" class="headerlink" title="一、命題界定"></a>一、命題界定</h2><p>在拆解架構前，必須先嚴格區分幾個容易混淆的概念：</p>
+<ul>
+<li><code>向量表示</code>：是否使用 embedding / vector representation</li>
+<li><code>向量索引</code>：是否使用 sqlite-vec、ANN 或其他本地向量查詢層</li>
+<li><code>向量資料庫</code>：是否把向量查詢與向量儲存包成專用資料管理層</li>
+<li><code>向量優先檢索</code>：是否把向量召回視為知識系統主路徑</li>
+<li><code>向量中心架構</code>：是否把向量層視為知識真相層或系統核心</li>
+<li><code>canonical store</code>：知識的真相來源，OpenClaw 現階段是 Markdown workspace</li>
+<li><code>derived index</code>：由 canonical store 派生、可重建的 recall 層</li>
+</ul>
+<p>本篇真正要論證的是：<strong>OpenClaw 擺脫的不是向量檢索本身，而是早期 RAG 將向量召回視為知識系統主路徑、並將檢索層與知識真相層高度耦合的設計假設。</strong></p>
+<h2 id="二、可確認的官方技術事實"><a href="#二、可確認的官方技術事實" class="headerlink" title="二、可確認的官方技術事實"></a>二、可確認的官方技術事實</h2><h3 id="1-Markdown-workspace-才是-source-of-truth"><a href="#1-Markdown-workspace-才是-source-of-truth" class="headerlink" title="1. Markdown workspace 才是 source of truth"></a>1. Markdown workspace 才是 source of truth</h3><p>依官方 <code>Memory</code> 文件，OpenClaw memory 是 <code>plain Markdown in the agent workspace</code>，且 <code>The files are the source of truth</code>。</p>
+<p>這意味著：</p>
+<ul>
+<li><code>MEMORY.md</code></li>
+<li><code>memory/YYYY-MM-DD.md</code></li>
+<li>其他 workspace bootstrap files</li>
+</ul>
+<p>才是知識的 canonical source，而不是向量索引本身。</p>
+<h3 id="2-查找能力被拆成-recall-與定點讀取兩層"><a href="#2-查找能力被拆成-recall-與定點讀取兩層" class="headerlink" title="2. 查找能力被拆成 recall 與定點讀取兩層"></a>2. 查找能力被拆成 recall 與定點讀取兩層</h3><p>OpenClaw 目前至少暴露兩種記憶工具：</p>
+<ul>
+<li><code>memory_search</code>：做 recall</li>
+<li><code>memory_get</code>：讀取指定 Markdown file / line range</li>
+</ul>
+<p>這代表它不是把語義召回結果直接等同知識讀取，而是拆成：</p>
+<ul>
+<li>先找可能相關內容</li>
+<li>再對來源做 targeted read</li>
+</ul>
+<p>這種分層，本身就不同於早期單段 <code>vector top-k -&gt; prompt</code> 的路徑。</p>
+<h3 id="3-OpenClaw-現行架構仍然有向量能力"><a href="#3-OpenClaw-現行架構仍然有向量能力" class="headerlink" title="3. OpenClaw 現行架構仍然有向量能力"></a>3. OpenClaw 現行架構仍然有向量能力</h3><p>官方 <code>Memory</code> 文件已明示：</p>
+<ul>
+<li>可建立 small vector index</li>
+<li>支援 remote embeddings</li>
+<li>支援 local embeddings</li>
+<li>支援 Ollama embeddings</li>
+<li>可用 <code>sqlite-vec</code> 加速 SQLite 內的向量查詢</li>
+<li>會因 provider/model/chunking 變更而自動 reindex</li>
+</ul>
+<p>因此，不能把結論簡化成「OpenClaw 不用向量」或「OpenClaw 完全擺脫向量儲存」。較嚴謹的說法應是：</p>
+<ul>
+<li><code>OpenClaw 不再依賴向量優先檢索</code></li>
+<li><code>OpenClaw 弱化了向量層在整體知識架構中的中心地位</code></li>
+</ul>
+<h3 id="4-預設思路不是-vector-only，而是-hybrid-retrieval"><a href="#4-預設思路不是-vector-only，而是-hybrid-retrieval" class="headerlink" title="4. 預設思路不是 vector-only，而是 hybrid retrieval"></a>4. 預設思路不是 vector-only，而是 hybrid retrieval</h3><p>官方文件明確描述 hybrid search 由以下訊號組成：</p>
+<ul>
+<li><code>vector similarity</code></li>
+<li><code>BM25 keyword relevance</code></li>
+<li>weighted merge</li>
+<li>optional <code>MMR</code></li>
+<li>optional <code>temporal decay</code></li>
+</ul>
+<p>這是最關鍵的技術證據之一，因為它直接說明：向量仍存在，但不再是唯一主路徑；lexical、recency、diversity 也被納入同一條 retrieval pipeline。</p>
+<h3 id="5-QMD-backend-是現行最關鍵的轉折點"><a href="#5-QMD-backend-是現行最關鍵的轉折點" class="headerlink" title="5. QMD backend 是現行最關鍵的轉折點"></a>5. QMD backend 是現行最關鍵的轉折點</h3><p>當 <code>memory.backend = &quot;qmd&quot;</code> 時，OpenClaw 會把內建 SQLite memory manager 換成 <code>QMD</code> sidecar。</p>
+<p>官方文件指出 QMD 具備以下特性：</p>
+<ul>
+<li>local-first</li>
+<li><code>BM25 + vectors + reranking</code></li>
+<li>Bun + <code>node-llama-cpp</code></li>
+<li>collection add / update / embed / query</li>
+<li>on-boot background refresh</li>
+<li>query 失敗時 fallback 到 builtin SQLite manager</li>
+<li>Markdown 仍是 source of truth</li>
+</ul>
+<p>因此，QMD 的意義不是「去向量化」，而是：</p>
+<ul>
+<li>將向量能力內嵌進混合檢索 sidecar</li>
+<li>將知識真相層與檢索層分離</li>
+<li>降低對 vector-first 主路徑的依賴</li>
+</ul>
+<h3 id="6-上下文與記憶分離，減少每次重新大規模檢索的壓力"><a href="#6-上下文與記憶分離，減少每次重新大規模檢索的壓力" class="headerlink" title="6. 上下文與記憶分離，減少每次重新大規模檢索的壓力"></a>6. 上下文與記憶分離，減少每次重新大規模檢索的壓力</h3><p>官方 <code>Context</code> 與 <code>Session Management &amp; Compaction</code> 文件顯示：</p>
+<ul>
+<li>context != memory</li>
+<li>一部分 workspace files 會直接注入 system prompt</li>
+<li>memory 可持久化於磁碟並稍後載入</li>
+<li>session 接近 compaction 時會做 <code>memory flush</code></li>
+<li>compaction 可保留摘要而非重送所有歷史上下文</li>
+</ul>
+<p>這表示 OpenClaw 並不是每次都重新跑「大檢索 + 大注入」，而是用 bootstrap injection、durable memory write-back、compaction 與 targeted recall，共同降低查找與上下文組裝成本。</p>
+<h2 id="三、核心技術判斷"><a href="#三、核心技術判斷" class="headerlink" title="三、核心技術判斷"></a>三、核心技術判斷</h2><p>綜合以上事實，較穩健的技術判斷不是「OpenClaw 擺脫了向量資料庫」，而是：</p>
+<ul>
+<li><code>OpenClaw 擺脫了早期 RAG 對向量優先檢索的依賴</code></li>
+<li><code>OpenClaw 仍保留向量能力，但將其降格為混合檢索中的一個訊號來源</code></li>
+<li><code>OpenClaw 的知識真相層是 Markdown workspace，不是向量層</code></li>
+<li><code>OpenClaw 的檢索層是 derived、local-first、可重建、可 fallback 的</code></li>
+</ul>
+<h2 id="四、深入拆解框架（架構觀察清單）"><a href="#四、深入拆解框架（架構觀察清單）" class="headerlink" title="四、深入拆解框架（架構觀察清單）"></a>四、深入拆解框架（架構觀察清單）</h2><p>若要進一步對照原始碼與官方設計細節，可以沿著以下七個面向逐一檢視：</p>
+<ol>
+<li><strong>Early RAG 的問題不是有向量，而是向量優先</strong>：檢視典型假設（先 chunk、全量 embedding、vector top-k 作為 dominant retrieval path、source-of-truth 與 retrieval layer 高度耦合）。</li>
+<li><strong>知識真相層回到 Markdown</strong>：<code>workspace-first</code>、Markdown canonical store（<code>MEMORY.md</code> / <code>memory/YYYY-MM-DD.md</code>）、index 可由檔案隨時重建。</li>
+<li><strong>現行向量運作機制（subordinate layer）</strong>：embedding provider auto-selection（remote / local / Ollama）、local model path、embedding cache、<code>sqlite-vec</code> acceleration、reindex triggers 與 fallback 行為。</li>
+<li><strong>查找路徑已被拆層</strong>：<code>memory_search</code> + <code>memory_get</code>、injected bootstrap files、context / memory 分離、compaction 與 memory flush。</li>
+<li><strong>Hybrid retrieval 取代 vector-only 主路徑</strong>：vector similarity、BM25、weighted merge、MMR、temporal decay，以及精確 token 與時效性的重要性。</li>
+<li><strong>QMD backend 的定位</strong>：local sidecar、<code>BM25 + vectors + reranking</code>、不以雲端服務為前提、失敗時 fallback 回 builtin SQLite manager。</li>
+<li><strong>結構性結論</strong>：以 <code>canonical store + derived hybrid index + layered recall</code> 取代 early RAG 的單層路徑。</li>
+</ol>
+<h2 id="五、結語與延伸閱讀來源"><a href="#五、結語與延伸閱讀來源" class="headerlink" title="五、結語與延伸閱讀來源"></a>五、結語與延伸閱讀來源</h2><p><code>OpenClaw</code> 並未拋棄向量檢索，而是將向量能力從知識系統的中心位置降為混合檢索中的一個訊號來源；真正被取代的是早期 <code>RAG</code> 將向量召回視為主路徑、並將檢索層與知識真相層高度耦合的設計假設。</p>
+<h3 id="相關官方文件參考"><a href="#相關官方文件參考" class="headerlink" title="相關官方文件參考"></a>相關官方文件參考</h3><ul>
+<li>Memory：<a href="https://docs.openclaw.ai/concepts/memory">https://docs.openclaw.ai/concepts/memory</a></li>
+<li>Memory Research：<a href="https://docs.openclaw.ai/experiments/research/memory">https://docs.openclaw.ai/experiments/research/memory</a></li>
+<li>Context：<a href="https://docs.openclaw.ai/concepts/context">https://docs.openclaw.ai/concepts/context</a></li>
+<li>Agent Workspace：<a href="https://docs.openclaw.ai/concepts/agent-workspace">https://docs.openclaw.ai/concepts/agent-workspace</a></li>
+<li>Session Management &amp; Compaction：<a href="https://docs.openclaw.ai/reference/session-management-compaction">https://docs.openclaw.ai/reference/session-management-compaction</a></li>
+<li>Prompt Caching：<a href="https://docs.openclaw.ai/reference/prompt-caching">https://docs.openclaw.ai/reference/prompt-caching</a></li>
+<li>Memory CLI：<a href="https://docs.openclaw.ai/cli/memory">https://docs.openclaw.ai/cli/memory</a></li>
+<li>Gateway Configuration Reference：<a href="https://docs.openclaw.ai/gateway/configuration-reference">https://docs.openclaw.ai/gateway/configuration-reference</a></li>
+</ul>
+]]></content>
+      <categories>
+        <category>AI Agent</category>
+      </categories>
+      <tags>
+        <tag>OpenClaw</tag>
+        <tag>RAG</tag>
+        <tag>Hybrid Retrieval</tag>
+        <tag>QMD</tag>
+      </tags>
+  </entry>
 </search>

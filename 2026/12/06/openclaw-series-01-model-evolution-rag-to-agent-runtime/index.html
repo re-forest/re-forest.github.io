@@ -1,0 +1,555 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=2">
+<meta name="theme-color" content="#222">
+<meta name="generator" content="Hexo 5.4.0">
+  <link rel="apple-touch-icon" sizes="180x180" href="/images/apple-touch-icon-next.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="/images/favicon-32x32-next.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="/images/favicon-16x16-next.png">
+  <link rel="mask-icon" href="/images/logo.svg" color="#222">
+
+<link rel="stylesheet" href="/css/main.css">
+
+
+<link rel="stylesheet" href="/lib/font-awesome/css/all.min.css">
+
+<script id="hexo-configurations">
+    var NexT = window.NexT || {};
+    var CONFIG = {"hostname":"example.com","root":"/","scheme":"Pisces","version":"7.8.0","exturl":false,"sidebar":{"position":"left","display":"always","padding":18,"offset":12,"onmobile":false},"copycode":{"enable":false,"show_result":false,"style":null},"back2top":{"enable":true,"sidebar":false,"scrollpercent":true},"bookmark":{"enable":false,"color":"#222","save":"auto"},"fancybox":false,"mediumzoom":false,"lazyload":false,"pangu":false,"comments":{"style":"tabs","active":null,"storage":true,"lazyload":false,"nav":null},"algolia":{"hits":{"per_page":10},"labels":{"input_placeholder":"Search for Posts","hits_empty":"We didn't find any results for the search: ${query}","hits_stats":"${hits} results found in ${time} ms"}},"localsearch":{"enable":true,"trigger":"auto","top_n_per_article":1,"unescape":false,"preload":false},"motion":{"enable":true,"async":false,"transition":{"post_block":"fadeIn","post_header":"slideDownIn","post_body":"slideDownIn","coll_header":"slideLeftIn","sidebar":"slideUpIn"}},"path":"search.xml"};
+  </script>
+
+  <meta name="description" content="OpenClaw 本地知識儲存與 RAG 演進研究系列  （本篇） 模型能力演進如何促成 RAG 向 Agent Runtime 轉向 OpenClaw 的本地知識儲存為什麼偏離早期 RAG 發展路線 OpenClaw 如何擺脫早期 RAG 的向量優先檢索依賴（技術拆解）   副標題：一份以需求驅動為主軸的文獻回顧 本篇負責建立「使用者需求、模型能力與系統架構」之間的演進脈絡；主報告〈OpenC">
+<meta property="og:type" content="article">
+<meta property="og:title" content="OpenClaw 研究系列（一）：模型能力演進如何促成 RAG 向 Agent Runtime 轉向">
+<meta property="og:url" content="http://example.com/2026/12/06/openclaw-series-01-model-evolution-rag-to-agent-runtime/index.html">
+<meta property="og:site_name" content="re-forest 的部落格">
+<meta property="og:description" content="OpenClaw 本地知識儲存與 RAG 演進研究系列  （本篇） 模型能力演進如何促成 RAG 向 Agent Runtime 轉向 OpenClaw 的本地知識儲存為什麼偏離早期 RAG 發展路線 OpenClaw 如何擺脫早期 RAG 的向量優先檢索依賴（技術拆解）   副標題：一份以需求驅動為主軸的文獻回顧 本篇負責建立「使用者需求、模型能力與系統架構」之間的演進脈絡；主報告〈OpenC">
+<meta property="og:locale" content="zh_TW">
+<meta property="article:published_time" content="2026-12-06T11:00:00.000Z">
+<meta property="article:modified_time" content="2026-12-06T11:14:47.487Z">
+<meta property="article:author" content="re-forest">
+<meta property="article:tag" content="OpenClaw">
+<meta property="article:tag" content="RAG">
+<meta property="article:tag" content="Agent Runtime">
+<meta property="article:tag" content="LLM">
+<meta name="twitter:card" content="summary">
+
+<link rel="canonical" href="http://example.com/2026/12/06/openclaw-series-01-model-evolution-rag-to-agent-runtime/">
+
+
+<script id="page-configurations">
+  // https://hexo.io/docs/variables.html
+  CONFIG.page = {
+    sidebar: "",
+    isHome : false,
+    isPost : true,
+    lang   : 'zh-TW'
+  };
+</script>
+
+  <title>OpenClaw 研究系列（一）：模型能力演進如何促成 RAG 向 Agent Runtime 轉向 | re-forest 的部落格</title>
+  
+
+
+
+
+
+
+  <noscript>
+  <style>
+  .use-motion .brand,
+  .use-motion .menu-item,
+  .sidebar-inner,
+  .use-motion .post-block,
+  .use-motion .pagination,
+  .use-motion .comments,
+  .use-motion .post-header,
+  .use-motion .post-body,
+  .use-motion .collection-header { opacity: initial; }
+
+  .use-motion .site-title,
+  .use-motion .site-subtitle {
+    opacity: initial;
+    top: initial;
+  }
+
+  .use-motion .logo-line-before i { left: initial; }
+  .use-motion .logo-line-after i { right: initial; }
+  </style>
+</noscript>
+
+</head>
+
+<body itemscope itemtype="http://schema.org/WebPage">
+  <div class="container use-motion">
+    <div class="headband"></div>
+
+    <header class="header" itemscope itemtype="http://schema.org/WPHeader">
+      <div class="header-inner"><div class="site-brand-container">
+  <div class="site-nav-toggle">
+    <div class="toggle" aria-label="切換導航欄">
+      <span class="toggle-line toggle-line-first"></span>
+      <span class="toggle-line toggle-line-middle"></span>
+      <span class="toggle-line toggle-line-last"></span>
+    </div>
+  </div>
+
+  <div class="site-meta">
+
+    <a href="/" class="brand" rel="start">
+      <span class="logo-line-before"><i></i></span>
+      <h1 class="site-title">re-forest 的部落格</h1>
+      <span class="logo-line-after"><i></i></span>
+    </a>
+  </div>
+
+  <div class="site-nav-right">
+    <div class="toggle popup-trigger">
+        <i class="fa fa-search fa-fw fa-lg"></i>
+    </div>
+  </div>
+</div>
+
+
+
+
+<nav class="site-nav">
+  <ul id="menu" class="main-menu menu">
+        <li class="menu-item menu-item-home">
+
+    <a href="/" rel="section"><i class="fa fa-home fa-fw"></i>首頁</a>
+
+  </li>
+        <li class="menu-item menu-item-tags">
+
+    <a href="/tags/" rel="section"><i class="fa fa-tags fa-fw"></i>標籤</a>
+
+  </li>
+        <li class="menu-item menu-item-categories">
+
+    <a href="/categories/" rel="section"><i class="fa fa-th fa-fw"></i>分類</a>
+
+  </li>
+        <li class="menu-item menu-item-archives">
+
+    <a href="/archives/" rel="section"><i class="fa fa-archive fa-fw"></i>歸檔</a>
+
+  </li>
+      <li class="menu-item menu-item-search">
+        <a role="button" class="popup-trigger"><i class="fa fa-search fa-fw"></i>搜尋
+        </a>
+      </li>
+  </ul>
+</nav>
+
+
+
+  <div class="search-pop-overlay">
+    <div class="popup search-popup">
+        <div class="search-header">
+  <span class="search-icon">
+    <i class="fa fa-search"></i>
+  </span>
+  <div class="search-input-container">
+    <input autocomplete="off" autocapitalize="off"
+           placeholder="搜尋..." spellcheck="false"
+           type="search" class="search-input">
+  </div>
+  <span class="popup-btn-close">
+    <i class="fa fa-times-circle"></i>
+  </span>
+</div>
+<div id="search-result">
+  <div id="no-result">
+    <i class="fa fa-spinner fa-pulse fa-5x fa-fw"></i>
+  </div>
+</div>
+
+    </div>
+  </div>
+
+</div>
+    </header>
+
+    
+  <div class="back-to-top">
+    <i class="fa fa-arrow-up"></i>
+    <span>0%</span>
+  </div>
+  <div class="reading-progress-bar"></div>
+
+
+    <main class="main">
+      <div class="main-inner">
+        <div class="content-wrap">
+          
+
+          <div class="content post posts-expand">
+            
+
+    
+  
+  
+  <article itemscope itemtype="http://schema.org/Article" class="post-block" lang="zh-TW">
+    <link itemprop="mainEntityOfPage" href="http://example.com/2026/12/06/openclaw-series-01-model-evolution-rag-to-agent-runtime/">
+
+    <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
+      <meta itemprop="image" content="/images/1123.jpg">
+      <meta itemprop="name" content="re-forest">
+      <meta itemprop="description" content="隨手筆記">
+    </span>
+
+    <span hidden itemprop="publisher" itemscope itemtype="http://schema.org/Organization">
+      <meta itemprop="name" content="re-forest 的部落格">
+    </span>
+      <header class="post-header">
+        <h1 class="post-title" itemprop="name headline">
+          OpenClaw 研究系列（一）：模型能力演進如何促成 RAG 向 Agent Runtime 轉向
+        </h1>
+
+        <div class="post-meta">
+            <span class="post-meta-item">
+              <span class="post-meta-item-icon">
+                <i class="far fa-calendar"></i>
+              </span>
+              <span class="post-meta-item-text">發表於</span>
+              
+
+              <time title="創建時間：2026-12-06 19:00:00 / 修改時間：19:14:47" itemprop="dateCreated datePublished" datetime="2026-12-06T19:00:00+08:00">2026-12-06</time>
+            </span>
+            <span class="post-meta-item">
+              <span class="post-meta-item-icon">
+                <i class="far fa-folder"></i>
+              </span>
+              <span class="post-meta-item-text">分類於</span>
+                <span itemprop="about" itemscope itemtype="http://schema.org/Thing">
+                  <a href="/categories/AI-Agent/" itemprop="url" rel="index"><span itemprop="name">AI Agent</span></a>
+                </span>
+            </span>
+
+          
+
+        </div>
+      </header>
+
+    
+    
+    
+    <div class="post-body" itemprop="articleBody">
+
+      
+        <blockquote>
+<p><strong>OpenClaw 本地知識儲存與 RAG 演進研究系列</strong></p>
+<ol>
+<li><strong>（本篇）</strong> 模型能力演進如何促成 RAG 向 Agent Runtime 轉向</li>
+<li><a href="/2026/12/06/openclaw-series-02-local-knowledge-storage-vs-early-rag/">OpenClaw 的本地知識儲存為什麼偏離早期 RAG 發展路線</a></li>
+<li><a href="/2026/12/06/openclaw-series-03-decoupling-vector-first-retrieval/">OpenClaw 如何擺脫早期 RAG 的向量優先檢索依賴（技術拆解）</a></li>
+</ol>
+</blockquote>
+<p><em>副標題：一份以需求驅動為主軸的文獻回顧</em></p>
+<p>本篇負責建立「使用者需求、模型能力與系統架構」之間的演進脈絡；主報告<a href="/2026/12/06/openclaw-series-02-local-knowledge-storage-vs-early-rag/">〈OpenClaw 的本地知識儲存為什麼偏離早期 RAG 發展路線〉</a>則進一步聚焦於 <code>OpenClaw</code> 的系統定位與本地知識儲存設計。</p>
+<h2 id="摘要"><a href="#摘要" class="headerlink" title="摘要"></a>摘要</h2><p>本文關注的不是哪一個模型最會調用工具，而是：當應用需求從知識問答擴展到工具調用、長期狀態管理與真實任務執行時，模型能力與系統架構如何共同演進，並重新安置早期 <code>RAG</code> 的位置。</p>
+<p>本文的核心論點是：<strong>早期 RAG 之所以在後來被重新安置到 agent runtime 中，不是因為檢索失去價值，而是因為使用者需求已不再停留於知識問答，而擴展到工具調用、長期狀態管理與真實任務執行；在這種需求下，模型能力與系統架構都必須同步演進。</strong> 因此，本文不把 <code>RAG</code> 寫成被淘汰的舊技術，而把它視為在新需求下被重新定位的子系統：它從應用主體，逐步轉為 agent/runtime 中的 <code>memory recall</code>、<code>information acquisition</code>、<code>context construction</code> 與 <code>tool grounding</code> 能力之一。</p>
+<span id="more"></span>
+
+<h2 id="一、研究問題與方法"><a href="#一、研究問題與方法" class="headerlink" title="一、研究問題與方法"></a>一、研究問題與方法</h2><p>本文的研究問題是：<strong>需求擴張如何推動模型能力與系統架構共同改變，並使早期 RAG 不再適合作為許多應用的唯一中心架構？</strong></p>
+<p>本文採文獻回顧方式處理此問題，並遵循以下原則：</p>
+<ul>
+<li>優先使用 <code>arXiv</code>、<code>ACL Anthology</code>、<code>ICLR</code>、<code>ICML</code>、<code>NeurIPS</code>、<code>EMNLP</code>、<code>TMLR</code> 等學術來源。</li>
+<li>只有在描述 API 標準化、結構化輸出與 computer-use 產品介面時，才使用 OpenAI、Anthropic 等官方文件作補強。</li>
+<li>所有文獻資訊均再次透過網路比對原始頁面之標題、摘要與年份，以降低二手整理造成的錯漏。</li>
+</ul>
+<p>本文的論證順序不是「benchmark 改了，所以技術改了」，而是：</p>
+<ul>
+<li>使用者需求先變</li>
+<li>模型能力回應這些需求</li>
+<li>系統架構因而重組</li>
+<li><code>RAG</code> 在新架構中的位置因此改變</li>
+</ul>
+<p>也就是說，本文把需求視為一級驅動因素，把模型能力與系統架構視為對需求的回應。</p>
+<h2 id="二、需求起點：早期-RAG-為何合理"><a href="#二、需求起點：早期-RAG-為何合理" class="headerlink" title="二、需求起點：早期 RAG 為何合理"></a>二、需求起點：早期 RAG 為何合理</h2><h3 id="2-1-早期需求的本質是知識補足"><a href="#2-1-早期需求的本質是知識補足" class="headerlink" title="2.1 早期需求的本質是知識補足"></a>2.1 早期需求的本質是知識補足</h3><p>早期 <code>RAG</code> 的興起，首先回應的是一個明確而集中的需求：大型語言模型雖然具備生成能力，但其參數記憶無法穩定覆蓋專有知識、長尾知識與更新頻繁知識，因此系統需要一個可更新、可追溯、可外接的知識層。這種需求本質上不是「讓模型會做事」，而是「讓模型知道更多、知道得更準、且能指出來源」。</p>
+<p>在這個脈絡下，<code>Lewis et al., 2020</code> 所代表的經典 <code>RAG</code> 模型非常合理：retriever 負責從外部知識庫找回相關片段，generator 則基於 retrieved passages 產生答案。[1] 它解決的是知識補足與回答可信度問題，而不是長期狀態、工具調用或真實任務執行問題。</p>
+<h3 id="2-2-為什麼-retrieve-then-generate-在當時是合理主架構"><a href="#2-2-為什麼-retrieve-then-generate-在當時是合理主架構" class="headerlink" title="2.2 為什麼 retrieve-then-generate 在當時是合理主架構"></a>2.2 為什麼 retrieve-then-generate 在當時是合理主架構</h3><p>若把 2020 年前後的主流應用目標視為：企業文件問答、知識庫查詢、專業知識補足、帶引用回答，那麼 <code>retrieve-then-generate</code> 幾乎就是最自然的系統形式。此時系統的主體仍是「回答」，而 retrieval 是主引擎。</p>
+<p>後續研究也支持 <code>RAG</code> 在冷門與更新頻繁知識上的價值。<code>Fine Tuning vs. Retrieval Augmented Generation for Less Popular Knowledge</code> 指出，對較不熱門且預訓練覆蓋不足的知識點，<code>RAG</code> 具有明顯優勢。[2] 這說明早期 <code>RAG</code> 並非錯誤方向，而是對應了當時最突出的需求與模型限制。</p>
+<h2 id="三、需求擴張後，模型能力如何回應"><a href="#三、需求擴張後，模型能力如何回應" class="headerlink" title="三、需求擴張後，模型能力如何回應"></a>三、需求擴張後，模型能力如何回應</h2><p>當使用者需求從「回答文件問題」擴張到「幫我完成任務」、「幫我查資料後採取下一步」、「幫我操作工具與服務」、「幫我維持長期工作狀態」時，模型就不能再只是一個文本生成器。它必須開始決定何時查找外部資訊、何時調用工具、何時依據新觀察修正行動。</p>
+<h3 id="3-1-ReAct：模型開始在推理中插入行動"><a href="#3-1-ReAct：模型開始在推理中插入行動" class="headerlink" title="3.1 ReAct：模型開始在推理中插入行動"></a>3.1 ReAct：模型開始在推理中插入行動</h3><p><code>ReAct</code> 是這條演進路線中的關鍵轉折點。它不再把 reasoning 與 acting 當作兩件事，而是讓模型在同一條軌跡中交錯生成 reasoning traces 與 task-specific actions。[3] 更重要的是，這些 actions 可以與外部知識源或環境互動，例如在 HotpotQA、FEVER 中使用 Wikipedia API 取得額外資訊。</p>
+<p>其理論意義不在於新增一種 prompt 技巧，而在於 retrieval 失去「必須在生成之前完成」的特權地位。自此之後，retrieval 可以成為推理流程中的一個動作，而不再天然等同於整個應用框架。</p>
+<h3 id="3-2-Toolformer：工具使用成為模型內生能力"><a href="#3-2-Toolformer：工具使用成為模型內生能力" class="headerlink" title="3.2 Toolformer：工具使用成為模型內生能力"></a>3.2 Toolformer：工具使用成為模型內生能力</h3><p><code>Toolformer</code> 的關鍵貢獻，是把工具使用從 runtime 邏輯進一步拉進模型行為本身。該研究顯示，模型可以學會何時呼叫 API、該傳什麼參數，以及如何把結果納入後續 token prediction。[4]</p>
+<p>這表示外部能力不再只等於 retriever。當模型能同時調用計算器、搜尋引擎、Q&amp;A 系統、翻譯系統與日曆工具時，retrieval 便不再是唯一的外部接口，而是多個可調度能力之一。</p>
+<h3 id="3-3-Gorilla-與-API-生態：retrieval-開始服務工具調用"><a href="#3-3-Gorilla-與-API-生態：retrieval-開始服務工具調用" class="headerlink" title="3.3 Gorilla 與 API 生態：retrieval 開始服務工具調用"></a>3.3 Gorilla 與 API 生態：retrieval 開始服務工具調用</h3><p><code>Gorilla</code> 把問題推進到真實 API 生態。論文明確指出，當模型要正確撰寫 API calls 時，最大問題不是單純知識不足，而是參數錯誤與 hallucinated usage；而當模型與 document retriever 結合時，它能更好地跟上 API 文件更新並減少錯誤調用。[5]</p>
+<p>這項結果說明，retrieval 並沒有消失，而是從「回答器的知識來源」轉向「工具使用的對齊層」：它開始支援 <code>tool grounding</code>、<code>documentation alignment</code> 與 <code>API freshness</code>。</p>
+<h3 id="3-4-RestGPT、ToolLLM、API-Bank：工具空間擴張後，retrieval-成為支持能力"><a href="#3-4-RestGPT、ToolLLM、API-Bank：工具空間擴張後，retrieval-成為支持能力" class="headerlink" title="3.4 RestGPT、ToolLLM、API-Bank：工具空間擴張後，retrieval 成為支持能力"></a>3.4 RestGPT、ToolLLM、API-Bank：工具空間擴張後，retrieval 成為支持能力</h3><p><code>RestGPT</code> 連接真實 RESTful APIs，討論的是 coarse-to-fine planning、參數形成與 response parsing，而不是單次函式呼叫。[6] <code>ToolLLM</code> 把工具使用推到 <code>16000+</code> 真實 API 的規模，顯示系統面對的是 open-world API 使用、tool retrieval 與多工具鏈結問題。[7] <code>API-Bank</code> 則把評測單位從回答正確與否，擴張為模型能否選對 API、填對參數並完成多輪工具互動。[8]</p>
+<p>這組工作共同揭示了一個趨勢：一旦工具空間擴張，retrieval 便自然退居為「找文件、找 API、找線索」的一種支援機制，而無法再被視為整個應用本體。</p>
+<h2 id="四、RAG-的內部重組：從固定式檢索到-adaptive-retrieval-與一般化-action-space"><a href="#四、RAG-的內部重組：從固定式檢索到-adaptive-retrieval-與一般化-action-space" class="headerlink" title="四、RAG 的內部重組：從固定式檢索到 adaptive retrieval 與一般化 action space"></a>四、RAG 的內部重組：從固定式檢索到 adaptive retrieval 與一般化 action space</h2><p>除了外部需求推動模型往 tool use 發展，<code>RAG</code> 本身也在內部自我修正。這些修正說明：早期靜態式 <code>RAG</code> 並沒有被突然拋棄，而是逐步被更一般化的控制迴路吸收。</p>
+<h3 id="4-1-Self-RAG：RAG-對自身的內部修正"><a href="#4-1-Self-RAG：RAG-對自身的內部修正" class="headerlink" title="4.1 Self-RAG：RAG 對自身的內部修正"></a>4.1 Self-RAG：RAG 對自身的內部修正</h3><p><code>Self-RAG</code> 幾乎是最直接的例子。論文明確指出，固定地檢索固定數量 passages，不論當前任務是否真的需要，都會降低模型的靈活性與回答品質。[9] 因此，它讓模型按需檢索、生成並自我批判，並透過 reflection tokens 控制 inference behavior。</p>
+<p>這個架構雖仍是 retrieval-centric，但它已經把 retrieval 從不可變的前置步驟，改造成控制回路中的一個可選動作。這是 <code>RAG</code> 從硬編排流程走向 agentic control 的關鍵過渡。</p>
+<h3 id="4-2-Executable-Code-Actions：從固定工具格式到一般化動作空間"><a href="#4-2-Executable-Code-Actions：從固定工具格式到一般化動作空間" class="headerlink" title="4.2 Executable Code Actions：從固定工具格式到一般化動作空間"></a>4.2 Executable Code Actions：從固定工具格式到一般化動作空間</h3><p><code>Executable Code Actions Elicit Better LLM Agents</code> 則更進一步提出：agent action 不一定要侷限在 JSON 或預定義函式格式中，也可以用可執行 Python code 作為統一動作空間。[10] 這代表工具與動作不再只是固定 slots，而是可組合、可修正、可多輪執行的行為空間。</p>
+<p>對本文而言，這意味著一個更深的結論：當 action space 越一般化，retrieval 就越不可能繼續維持應用主體地位；它更像一個可被調用的 primitive，而不是系統主引擎。</p>
+<h2 id="五、系統架構如何因此重組：從-RAG-app-到-agent-runtime"><a href="#五、系統架構如何因此重組：從-RAG-app-到-agent-runtime" class="headerlink" title="五、系統架構如何因此重組：從 RAG app 到 agent runtime"></a>五、系統架構如何因此重組：從 RAG app 到 agent runtime</h2><p>當需求不再停留在知識問答，而模型又開始具備 reasoning-and-acting、tool use、adaptive retrieval 與一般化 action space 能力時，系統架構也會被迫改變。這種改變不是「RAG 被廢棄」，而是 <code>RAG</code> 的位置被重新定義。</p>
+<h3 id="5-1-retrieval-first-application-的邏輯"><a href="#5-1-retrieval-first-application-的邏輯" class="headerlink" title="5.1 retrieval-first application 的邏輯"></a>5.1 retrieval-first application 的邏輯</h3><p>在 retrieval-first application 中，系統主體是檢索與生成的串接。應用的核心問題是：如何把正確知識找回來，再生成正確答案。在這種架構裡，retrieval 幾乎就是系統本體。</p>
+<h3 id="5-2-tool-augmented-application-的過渡形態"><a href="#5-2-tool-augmented-application-的過渡形態" class="headerlink" title="5.2 tool-augmented application 的過渡形態"></a>5.2 tool-augmented application 的過渡形態</h3><p>當模型開始能調用工具、使用 API、查閱外部文件並根據中間觀察調整行動時，系統會進入一個過渡形態：retrieval 不再消失，但開始與其他工具並列。此時系統的重心逐漸從「先找知識再回答」轉向「先理解任務，再決定是否查知識、是否調工具、如何組合這些能力」。</p>
+<h3 id="5-3-agent-runtime-成為更自然的上層系統"><a href="#5-3-agent-runtime-成為更自然的上層系統" class="headerlink" title="5.3 agent runtime 成為更自然的上層系統"></a>5.3 agent runtime 成為更自然的上層系統</h3><p>一旦需求進一步擴張到長期狀態管理、workspace、skills、memory write-back、跨通道持續互動，系統就會自然走向 <code>agent runtime</code>。在這種架構中，retrieval 更像：</p>
+<ul>
+<li>一種 <code>memory recall</code> 介面</li>
+<li>一種 <code>information acquisition</code> 工具</li>
+<li>一種 <code>context construction</code> 子流程</li>
+<li>一種 <code>tool grounding</code> 輔助機制</li>
+</ul>
+<p>也就是說，<code>RAG</code> 並沒有消失，而是從產品主體轉為 <code>runtime</code> 裡的一個重要子系統。</p>
+<p>若從系統編排視角補充觀察，<code>MRKL</code>、<code>HuggingGPT</code>、<code>AutoGen</code> 這類工作都可以被視為這種架構重組的理論與工程延伸：模型逐漸被放在 controller 或 orchestrator 的位置，而不是只被視為單輪回答器。[11][12][13]</p>
+<h2 id="六、這條演進對-OpenClaw-主報告代表什麼"><a href="#六、這條演進對-OpenClaw-主報告代表什麼" class="headerlink" title="六、這條演進對 OpenClaw 主報告代表什麼"></a>六、這條演進對 OpenClaw 主報告代表什麼</h2><p>如果把這條脈絡帶回 <code>OpenClaw</code>，就可以更準確地理解其本地知識儲存設計。<code>OpenClaw</code> 並不是一個只負責檢索文件的系統，而是一個本地優先的 personal AI assistant / agent runtime。它需要處理的不只是知識補足，還包括：</p>
+<ul>
+<li>session continuity</li>
+<li>workspace bootstrap context</li>
+<li>skills loading</li>
+<li>tool use</li>
+<li>memory write-back</li>
+<li>multi-channel 與 device integration</li>
+</ul>
+<p>在這種系統裡，retrieval 當然仍有價值，但它不再適合作為唯一中心。這也正是下一篇主報告<a href="/2026/12/06/openclaw-series-02-local-knowledge-storage-vs-early-rag/">〈OpenClaw 的本地知識儲存為什麼偏離早期 RAG 發展路線〉</a>中，<code>OpenClaw</code> 採取 <code>workspace-first</code>、<code>Markdown-first</code>、<code>session-aware</code>、<code>memory substrate</code> 設計的理論背景。</p>
+<p>換言之，<code>OpenClaw</code> 的本地知識儲存不像早期 <code>RAG</code>，不是因為它拒絕檢索，而是因為它服務的是一個已由需求驅動、模型能力回應、架構重新組織後的 agent runtime。</p>
+<h2 id="七、研究限制與結論"><a href="#七、研究限制與結論" class="headerlink" title="七、研究限制與結論"></a>七、研究限制與結論</h2><h3 id="7-1-研究限制"><a href="#7-1-研究限制" class="headerlink" title="7.1 研究限制"></a>7.1 研究限制</h3><p>本文不主張以下說法：</p>
+<ul>
+<li><code>RAG</code> 已經過時。</li>
+<li>所有主流模型都已經是成熟 agent。</li>
+<li>工具調用可靠性已由模型本身完全解決。</li>
+</ul>
+<p>更穩健的說法應是：在 2023–2026 的技術脈絡中，使用者需求已從知識問答擴展為工具調用、長期狀態管理與真實任務執行；在這種需求下，模型能力與系統架構都必須同步演進，而 <code>RAG</code> 則被重新安置到更大的系統中。</p>
+<h3 id="7-2-結論"><a href="#7-2-結論" class="headerlink" title="7.2 結論"></a>7.2 結論</h3><p>本文的核心結論是：<strong>早期 RAG 之所以在後來被重新安置到 agent runtime 中，不是因為檢索失去價值，而是因為使用者需求已不再停留於知識問答，而擴展到工具調用、長期狀態管理與真實任務執行；在這種需求下，模型能力與系統架構都必須同步演進。</strong></p>
+<p>因此，理解 <code>OpenClaw</code> 或其他本地 agent 系統時，不應把它們簡化成「偏離 RAG」的特例，而應把它們看成這條更大脈絡中的結果：當需求變了，模型與架構都變了，而 retrieval 也因此被重新定位。本篇負責說明這條脈絡如何成立，下一篇將進一步說明 <code>OpenClaw</code> 如何在具體系統設計上體現這條脈絡。</p>
+<h2 id="參考資料"><a href="#參考資料" class="headerlink" title="參考資料"></a>參考資料</h2><ol>
+<li>Patrick Lewis et al., <em>Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks</em>, arXiv, 2020. <a target="_blank" rel="noopener" href="https://arxiv.org/abs/2005.11401">https://arxiv.org/abs/2005.11401</a></li>
+<li><em>Fine Tuning vs. Retrieval Augmented Generation for Less Popular Knowledge</em>, arXiv, 2024. <a target="_blank" rel="noopener" href="https://arxiv.org/abs/2403.01432">https://arxiv.org/abs/2403.01432</a></li>
+<li>Shunyu Yao et al., <em>ReAct: Synergizing Reasoning and Acting in Language Models</em>, arXiv / ICLR, 2022/2023. <a target="_blank" rel="noopener" href="https://arxiv.org/abs/2210.03629">https://arxiv.org/abs/2210.03629</a></li>
+<li>Timo Schick et al., <em>Toolformer: Language Models Can Teach Themselves to Use Tools</em>, arXiv, 2023. <a target="_blank" rel="noopener" href="https://arxiv.org/abs/2302.04761">https://arxiv.org/abs/2302.04761</a></li>
+<li>Shishir G. Patil et al., <em>Gorilla: Large Language Model Connected with Massive APIs</em>, arXiv, 2023. <a target="_blank" rel="noopener" href="https://arxiv.org/abs/2305.15334">https://arxiv.org/abs/2305.15334</a></li>
+<li>Yifan Song et al., <em>RestGPT: Connecting Large Language Models with Real-World RESTful APIs</em>, arXiv, 2023. <a target="_blank" rel="noopener" href="https://arxiv.org/abs/2306.06624">https://arxiv.org/abs/2306.06624</a></li>
+<li>Yaqun Qin et al., <em>ToolLLM: Facilitating Large Language Models to Master 16000+ Real-world APIs</em>, arXiv, 2023. <a target="_blank" rel="noopener" href="https://arxiv.org/abs/2307.16789">https://arxiv.org/abs/2307.16789</a></li>
+<li>Boyuan Li et al., <em>API-Bank: A Comprehensive Benchmark for Tool-Augmented LLMs</em>, arXiv, 2023. <a target="_blank" rel="noopener" href="https://arxiv.org/abs/2304.08244">https://arxiv.org/abs/2304.08244</a></li>
+<li>Akari Asai et al., <em>Self-RAG: Learning to Retrieve, Generate, and Critique through Self-Reflection</em>, arXiv, 2023. <a target="_blank" rel="noopener" href="https://arxiv.org/abs/2310.11511">https://arxiv.org/abs/2310.11511</a></li>
+<li>Xingyao Wang et al., <em>Executable Code Actions Elicit Better LLM Agents</em>, arXiv / ICML, 2024. <a target="_blank" rel="noopener" href="https://arxiv.org/abs/2402.01030">https://arxiv.org/abs/2402.01030</a></li>
+<li>Jacob Andreas et al., <em>MRKL Systems: A modular, neuro-symbolic architecture that combines large language models, external knowledge sources and discrete reasoning</em>, arXiv, 2022. <a target="_blank" rel="noopener" href="https://arxiv.org/abs/2205.00445">https://arxiv.org/abs/2205.00445</a></li>
+<li>Shen et al., <em>HuggingGPT: Solving AI Tasks with ChatGPT and its Friends in Hugging Face</em>, arXiv, 2023. <a target="_blank" rel="noopener" href="https://arxiv.org/abs/2303.17580">https://arxiv.org/abs/2303.17580</a></li>
+<li>Wu et al., <em>AutoGen: Enabling Next-Gen LLM Applications via Multi-Agent Conversation</em>, arXiv, 2023. <a target="_blank" rel="noopener" href="https://arxiv.org/abs/2308.08155">https://arxiv.org/abs/2308.08155</a></li>
+<li>OpenAI, <em>Function calling and other API updates</em>, 2023. <a target="_blank" rel="noopener" href="https://openai.com/index/function-calling-and-other-api-updates/">https://openai.com/index/function-calling-and-other-api-updates/</a></li>
+<li>OpenAI, <em>Introducing Structured Outputs in the API</em>, 2024. <a target="_blank" rel="noopener" href="https://openai.com/index/introducing-structured-outputs-in-the-api/">https://openai.com/index/introducing-structured-outputs-in-the-api/</a></li>
+<li>Anthropic, <em>Computer use</em>, docs. <a target="_blank" rel="noopener" href="https://docs.anthropic.com/en/docs/agents-and-tools/computer-use">https://docs.anthropic.com/en/docs/agents-and-tools/computer-use</a></li>
+</ol>
+
+    </div>
+
+    
+    
+    
+
+      <footer class="post-footer">
+          <div class="post-tags">
+              <a href="/tags/OpenClaw/" rel="tag"># OpenClaw</a>
+              <a href="/tags/RAG/" rel="tag"># RAG</a>
+              <a href="/tags/Agent-Runtime/" rel="tag"># Agent Runtime</a>
+              <a href="/tags/LLM/" rel="tag"># LLM</a>
+          </div>
+
+        
+
+
+        
+    <div class="post-nav">
+      <div class="post-nav-item">
+    <a href="/2022/11/20/Kubernetes-1-23-%E5%8D%87%E7%B4%9A-1-24-%E7%AF%80%E9%BB%9E%E9%8C%AF%E8%AA%A4%E5%8F%8A%E8%A7%A3%E6%B1%BA%E6%96%B9%E6%B3%95/" rel="prev" title="Kubernetes 1.23 升級 1.24 節點錯誤及解決方法">
+      <i class="fa fa-chevron-left"></i> Kubernetes 1.23 升級 1.24 節點錯誤及解決方法
+    </a></div>
+      <div class="post-nav-item">
+    <a href="/2026/12/06/openclaw-series-02-local-knowledge-storage-vs-early-rag/" rel="next" title="OpenClaw 研究系列（二）：OpenClaw 的本地知識儲存為什麼偏離早期 RAG 發展路線">
+      OpenClaw 研究系列（二）：OpenClaw 的本地知識儲存為什麼偏離早期 RAG 發展路線 <i class="fa fa-chevron-right"></i>
+    </a></div>
+    </div>
+      </footer>
+    
+  </article>
+  
+  
+  
+
+
+
+          </div>
+          
+
+<script>
+  window.addEventListener('tabs:register', () => {
+    let { activeClass } = CONFIG.comments;
+    if (CONFIG.comments.storage) {
+      activeClass = localStorage.getItem('comments_active') || activeClass;
+    }
+    if (activeClass) {
+      let activeTab = document.querySelector(`a[href="#comment-${activeClass}"]`);
+      if (activeTab) {
+        activeTab.click();
+      }
+    }
+  });
+  if (CONFIG.comments.storage) {
+    window.addEventListener('tabs:click', event => {
+      if (!event.target.matches('.tabs-comment .tab-content .tab-pane')) return;
+      let commentClass = event.target.classList[1];
+      localStorage.setItem('comments_active', commentClass);
+    });
+  }
+</script>
+
+        </div>
+          
+  
+  <div class="toggle sidebar-toggle">
+    <span class="toggle-line toggle-line-first"></span>
+    <span class="toggle-line toggle-line-middle"></span>
+    <span class="toggle-line toggle-line-last"></span>
+  </div>
+
+  <aside class="sidebar">
+    <div class="sidebar-inner">
+
+      <ul class="sidebar-nav motion-element">
+        <li class="sidebar-nav-toc">
+          文章目錄
+        </li>
+        <li class="sidebar-nav-overview">
+          本站概要
+        </li>
+      </ul>
+
+      <!--noindex-->
+      <div class="post-toc-wrap sidebar-panel">
+          <div class="post-toc motion-element"><ol class="nav"><li class="nav-item nav-level-2"><a class="nav-link" href="#%E6%91%98%E8%A6%81"><span class="nav-number">1.</span> <span class="nav-text">摘要</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E4%B8%80%E3%80%81%E7%A0%94%E7%A9%B6%E5%95%8F%E9%A1%8C%E8%88%87%E6%96%B9%E6%B3%95"><span class="nav-number">2.</span> <span class="nav-text">一、研究問題與方法</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E4%BA%8C%E3%80%81%E9%9C%80%E6%B1%82%E8%B5%B7%E9%BB%9E%EF%BC%9A%E6%97%A9%E6%9C%9F-RAG-%E7%82%BA%E4%BD%95%E5%90%88%E7%90%86"><span class="nav-number">3.</span> <span class="nav-text">二、需求起點：早期 RAG 為何合理</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#2-1-%E6%97%A9%E6%9C%9F%E9%9C%80%E6%B1%82%E7%9A%84%E6%9C%AC%E8%B3%AA%E6%98%AF%E7%9F%A5%E8%AD%98%E8%A3%9C%E8%B6%B3"><span class="nav-number">3.1.</span> <span class="nav-text">2.1 早期需求的本質是知識補足</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#2-2-%E7%82%BA%E4%BB%80%E9%BA%BC-retrieve-then-generate-%E5%9C%A8%E7%95%B6%E6%99%82%E6%98%AF%E5%90%88%E7%90%86%E4%B8%BB%E6%9E%B6%E6%A7%8B"><span class="nav-number">3.2.</span> <span class="nav-text">2.2 為什麼 retrieve-then-generate 在當時是合理主架構</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E4%B8%89%E3%80%81%E9%9C%80%E6%B1%82%E6%93%B4%E5%BC%B5%E5%BE%8C%EF%BC%8C%E6%A8%A1%E5%9E%8B%E8%83%BD%E5%8A%9B%E5%A6%82%E4%BD%95%E5%9B%9E%E6%87%89"><span class="nav-number">4.</span> <span class="nav-text">三、需求擴張後，模型能力如何回應</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#3-1-ReAct%EF%BC%9A%E6%A8%A1%E5%9E%8B%E9%96%8B%E5%A7%8B%E5%9C%A8%E6%8E%A8%E7%90%86%E4%B8%AD%E6%8F%92%E5%85%A5%E8%A1%8C%E5%8B%95"><span class="nav-number">4.1.</span> <span class="nav-text">3.1 ReAct：模型開始在推理中插入行動</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#3-2-Toolformer%EF%BC%9A%E5%B7%A5%E5%85%B7%E4%BD%BF%E7%94%A8%E6%88%90%E7%82%BA%E6%A8%A1%E5%9E%8B%E5%85%A7%E7%94%9F%E8%83%BD%E5%8A%9B"><span class="nav-number">4.2.</span> <span class="nav-text">3.2 Toolformer：工具使用成為模型內生能力</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#3-3-Gorilla-%E8%88%87-API-%E7%94%9F%E6%85%8B%EF%BC%9Aretrieval-%E9%96%8B%E5%A7%8B%E6%9C%8D%E5%8B%99%E5%B7%A5%E5%85%B7%E8%AA%BF%E7%94%A8"><span class="nav-number">4.3.</span> <span class="nav-text">3.3 Gorilla 與 API 生態：retrieval 開始服務工具調用</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#3-4-RestGPT%E3%80%81ToolLLM%E3%80%81API-Bank%EF%BC%9A%E5%B7%A5%E5%85%B7%E7%A9%BA%E9%96%93%E6%93%B4%E5%BC%B5%E5%BE%8C%EF%BC%8Cretrieval-%E6%88%90%E7%82%BA%E6%94%AF%E6%8C%81%E8%83%BD%E5%8A%9B"><span class="nav-number">4.4.</span> <span class="nav-text">3.4 RestGPT、ToolLLM、API-Bank：工具空間擴張後，retrieval 成為支持能力</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E5%9B%9B%E3%80%81RAG-%E7%9A%84%E5%85%A7%E9%83%A8%E9%87%8D%E7%B5%84%EF%BC%9A%E5%BE%9E%E5%9B%BA%E5%AE%9A%E5%BC%8F%E6%AA%A2%E7%B4%A2%E5%88%B0-adaptive-retrieval-%E8%88%87%E4%B8%80%E8%88%AC%E5%8C%96-action-space"><span class="nav-number">5.</span> <span class="nav-text">四、RAG 的內部重組：從固定式檢索到 adaptive retrieval 與一般化 action space</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#4-1-Self-RAG%EF%BC%9ARAG-%E5%B0%8D%E8%87%AA%E8%BA%AB%E7%9A%84%E5%85%A7%E9%83%A8%E4%BF%AE%E6%AD%A3"><span class="nav-number">5.1.</span> <span class="nav-text">4.1 Self-RAG：RAG 對自身的內部修正</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#4-2-Executable-Code-Actions%EF%BC%9A%E5%BE%9E%E5%9B%BA%E5%AE%9A%E5%B7%A5%E5%85%B7%E6%A0%BC%E5%BC%8F%E5%88%B0%E4%B8%80%E8%88%AC%E5%8C%96%E5%8B%95%E4%BD%9C%E7%A9%BA%E9%96%93"><span class="nav-number">5.2.</span> <span class="nav-text">4.2 Executable Code Actions：從固定工具格式到一般化動作空間</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E4%BA%94%E3%80%81%E7%B3%BB%E7%B5%B1%E6%9E%B6%E6%A7%8B%E5%A6%82%E4%BD%95%E5%9B%A0%E6%AD%A4%E9%87%8D%E7%B5%84%EF%BC%9A%E5%BE%9E-RAG-app-%E5%88%B0-agent-runtime"><span class="nav-number">6.</span> <span class="nav-text">五、系統架構如何因此重組：從 RAG app 到 agent runtime</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#5-1-retrieval-first-application-%E7%9A%84%E9%82%8F%E8%BC%AF"><span class="nav-number">6.1.</span> <span class="nav-text">5.1 retrieval-first application 的邏輯</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#5-2-tool-augmented-application-%E7%9A%84%E9%81%8E%E6%B8%A1%E5%BD%A2%E6%85%8B"><span class="nav-number">6.2.</span> <span class="nav-text">5.2 tool-augmented application 的過渡形態</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#5-3-agent-runtime-%E6%88%90%E7%82%BA%E6%9B%B4%E8%87%AA%E7%84%B6%E7%9A%84%E4%B8%8A%E5%B1%A4%E7%B3%BB%E7%B5%B1"><span class="nav-number">6.3.</span> <span class="nav-text">5.3 agent runtime 成為更自然的上層系統</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E5%85%AD%E3%80%81%E9%80%99%E6%A2%9D%E6%BC%94%E9%80%B2%E5%B0%8D-OpenClaw-%E4%B8%BB%E5%A0%B1%E5%91%8A%E4%BB%A3%E8%A1%A8%E4%BB%80%E9%BA%BC"><span class="nav-number">7.</span> <span class="nav-text">六、這條演進對 OpenClaw 主報告代表什麼</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E4%B8%83%E3%80%81%E7%A0%94%E7%A9%B6%E9%99%90%E5%88%B6%E8%88%87%E7%B5%90%E8%AB%96"><span class="nav-number">8.</span> <span class="nav-text">七、研究限制與結論</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#7-1-%E7%A0%94%E7%A9%B6%E9%99%90%E5%88%B6"><span class="nav-number">8.1.</span> <span class="nav-text">7.1 研究限制</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#7-2-%E7%B5%90%E8%AB%96"><span class="nav-number">8.2.</span> <span class="nav-text">7.2 結論</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E5%8F%83%E8%80%83%E8%B3%87%E6%96%99"><span class="nav-number">9.</span> <span class="nav-text">參考資料</span></a></li></ol></div>
+      </div>
+      <!--/noindex-->
+
+      <div class="site-overview-wrap sidebar-panel">
+        <div class="site-author motion-element" itemprop="author" itemscope itemtype="http://schema.org/Person">
+    <img class="site-author-image" itemprop="image" alt="re-forest"
+      src="/images/1123.jpg">
+  <p class="site-author-name" itemprop="name">re-forest</p>
+  <div class="site-description" itemprop="description">隨手筆記</div>
+</div>
+<div class="site-state-wrap motion-element">
+  <nav class="site-state">
+      <div class="site-state-item site-state-posts">
+          <a href="/archives/">
+        
+          <span class="site-state-item-count">18</span>
+          <span class="site-state-item-name">文章</span>
+        </a>
+      </div>
+      <div class="site-state-item site-state-categories">
+            <a href="/categories/">
+          
+        <span class="site-state-item-count">7</span>
+        <span class="site-state-item-name">分類</span></a>
+      </div>
+      <div class="site-state-item site-state-tags">
+            <a href="/tags/">
+          
+        <span class="site-state-item-count">22</span>
+        <span class="site-state-item-name">標籤</span></a>
+      </div>
+  </nav>
+</div>
+  <div class="links-of-author motion-element">
+      <span class="links-of-author-item">
+        <a href="https://github.com/re-forest" title="GitHub → https:&#x2F;&#x2F;github.com&#x2F;re-forest" rel="noopener" target="_blank"><i class="fab fa-github fa-fw"></i>GitHub</a>
+      </span>
+      <span class="links-of-author-item">
+        <a href="https://twitter.com/betaghost1" title="Twitter → https:&#x2F;&#x2F;twitter.com&#x2F;betaghost1" rel="noopener" target="_blank"><i class="fab fa-twitter fa-fw"></i>Twitter</a>
+      </span>
+  </div>
+
+
+
+      </div>
+
+    </div>
+  </aside>
+  <div id="sidebar-dimmer"></div>
+
+
+      </div>
+    </main>
+
+    <footer class="footer">
+      <div class="footer-inner">
+        
+
+        
+
+<div class="copyright">
+  
+  &copy; 
+  <span itemprop="copyrightYear">2026</span>
+  <span class="with-love">
+    <i class="fa fa-heart"></i>
+  </span>
+  <span class="author" itemprop="copyrightHolder">re-forest</span>
+</div>
+  <div class="powered-by">由 <a href="https://hexo.io/" class="theme-link" rel="noopener" target="_blank">Hexo</a> & <a href="https://pisces.theme-next.org/" class="theme-link" rel="noopener" target="_blank">NexT.Pisces</a> 強力驅動
+  </div>
+
+        
+
+
+
+
+
+
+
+
+      </div>
+    </footer>
+  </div>
+
+  
+  <script src="/lib/anime.min.js"></script>
+  <script src="/lib/velocity/velocity.min.js"></script>
+  <script src="/lib/velocity/velocity.ui.min.js"></script>
+
+<script src="/js/utils.js"></script>
+
+<script src="/js/motion.js"></script>
+
+
+<script src="/js/schemes/pisces.js"></script>
+
+
+<script src="/js/next-boot.js"></script>
+
+
+
+
+  
+
+
+
+
+  
+<script src="/js/local-search.js"></script>
+
+
+
+
+
+
+
+
+
+
+
+
+
+  
+
+  
+
+</body>
+</html>

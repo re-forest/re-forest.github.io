@@ -186,6 +186,267 @@
   
   
   <article itemscope itemtype="http://schema.org/Article" class="post-block" lang="zh-TW">
+    <link itemprop="mainEntityOfPage" href="http://example.com/2026/12/06/openclaw-series-03-decoupling-vector-first-retrieval/">
+
+    <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
+      <meta itemprop="image" content="/images/1123.jpg">
+      <meta itemprop="name" content="re-forest">
+      <meta itemprop="description" content="隨手筆記">
+    </span>
+
+    <span hidden itemprop="publisher" itemscope itemtype="http://schema.org/Organization">
+      <meta itemprop="name" content="re-forest 的部落格">
+    </span>
+      <header class="post-header">
+        <h2 class="post-title" itemprop="name headline">
+          
+            <a href="/2026/12/06/openclaw-series-03-decoupling-vector-first-retrieval/" class="post-title-link" itemprop="url">OpenClaw 研究系列（三）：OpenClaw 如何擺脫早期 RAG 的向量優先檢索依賴（技術拆解）</a>
+        </h2>
+
+        <div class="post-meta">
+            <span class="post-meta-item">
+              <span class="post-meta-item-icon">
+                <i class="far fa-calendar"></i>
+              </span>
+              <span class="post-meta-item-text">發表於</span>
+              
+
+              <time title="創建時間：2026-12-06 19:10:00 / 修改時間：19:14:47" itemprop="dateCreated datePublished" datetime="2026-12-06T19:10:00+08:00">2026-12-06</time>
+            </span>
+            <span class="post-meta-item">
+              <span class="post-meta-item-icon">
+                <i class="far fa-folder"></i>
+              </span>
+              <span class="post-meta-item-text">分類於</span>
+                <span itemprop="about" itemscope itemtype="http://schema.org/Thing">
+                  <a href="/categories/AI-Agent/" itemprop="url" rel="index"><span itemprop="name">AI Agent</span></a>
+                </span>
+            </span>
+
+          
+
+        </div>
+      </header>
+
+    
+    
+    
+    <div class="post-body" itemprop="articleBody">
+
+      
+          <blockquote>
+<p><strong>OpenClaw 本地知識儲存與 RAG 演進研究系列</strong></p>
+<ol>
+<li><a href="/2026/12/06/openclaw-series-01-model-evolution-rag-to-agent-runtime/">模型能力演進如何促成 RAG 向 Agent Runtime 轉向</a></li>
+<li><a href="/2026/12/06/openclaw-series-02-local-knowledge-storage-vs-early-rag/">OpenClaw 的本地知識儲存為什麼偏離早期 RAG 發展路線</a></li>
+<li><strong>（本篇）</strong> OpenClaw 如何擺脫早期 RAG 的向量優先檢索依賴（技術拆解）</li>
+</ol>
+</blockquote>
+<p><em>本篇為延伸技術拆解筆記，聚焦於 OpenClaw 現行實作中 <code>canonical store</code>、<code>derived index</code>、混合檢索與上下文分層的具體設計。</em></p>
+<h2 id="研究問題"><a href="#研究問題" class="headerlink" title="研究問題"></a>研究問題</h2><p>本篇不主張 <code>OpenClaw</code> 完全不使用向量，也不主張它完全排除了任何形式的本地向量儲存層。更精確的研究問題是：</p>
+<p><strong>OpenClaw 如何擺脫早期 RAG 對向量優先檢索的依賴，並透過 Markdown canonical store、混合檢索、派生索引與上下文分層，改善本地知識查找的延遲、可控性與可重建性？</strong></p>
+          <!--noindex-->
+            <div class="post-button">
+              <a class="btn" href="/2026/12/06/openclaw-series-03-decoupling-vector-first-retrieval/#more" rel="contents">
+                閱讀全文 &raquo;
+              </a>
+            </div>
+          <!--/noindex-->
+        
+      
+    </div>
+
+    
+    
+    
+      <footer class="post-footer">
+        <div class="post-eof"></div>
+      </footer>
+  </article>
+  
+  
+  
+
+      
+  
+  
+  <article itemscope itemtype="http://schema.org/Article" class="post-block" lang="zh-TW">
+    <link itemprop="mainEntityOfPage" href="http://example.com/2026/12/06/openclaw-series-02-local-knowledge-storage-vs-early-rag/">
+
+    <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
+      <meta itemprop="image" content="/images/1123.jpg">
+      <meta itemprop="name" content="re-forest">
+      <meta itemprop="description" content="隨手筆記">
+    </span>
+
+    <span hidden itemprop="publisher" itemscope itemtype="http://schema.org/Organization">
+      <meta itemprop="name" content="re-forest 的部落格">
+    </span>
+      <header class="post-header">
+        <h2 class="post-title" itemprop="name headline">
+          
+            <a href="/2026/12/06/openclaw-series-02-local-knowledge-storage-vs-early-rag/" class="post-title-link" itemprop="url">OpenClaw 研究系列（二）：OpenClaw 的本地知識儲存為什麼偏離早期 RAG 發展路線</a>
+        </h2>
+
+        <div class="post-meta">
+            <span class="post-meta-item">
+              <span class="post-meta-item-icon">
+                <i class="far fa-calendar"></i>
+              </span>
+              <span class="post-meta-item-text">發表於</span>
+              
+
+              <time title="創建時間：2026-12-06 19:05:00 / 修改時間：19:14:47" itemprop="dateCreated datePublished" datetime="2026-12-06T19:05:00+08:00">2026-12-06</time>
+            </span>
+            <span class="post-meta-item">
+              <span class="post-meta-item-icon">
+                <i class="far fa-folder"></i>
+              </span>
+              <span class="post-meta-item-text">分類於</span>
+                <span itemprop="about" itemscope itemtype="http://schema.org/Thing">
+                  <a href="/categories/AI-Agent/" itemprop="url" rel="index"><span itemprop="name">AI Agent</span></a>
+                </span>
+            </span>
+
+          
+
+        </div>
+      </header>
+
+    
+    
+    
+    <div class="post-body" itemprop="articleBody">
+
+      
+          <blockquote>
+<p><strong>OpenClaw 本地知識儲存與 RAG 演進研究系列</strong></p>
+<ol>
+<li><a href="/2026/12/06/openclaw-series-01-model-evolution-rag-to-agent-runtime/">模型能力演進如何促成 RAG 向 Agent Runtime 轉向</a></li>
+<li><strong>（本篇）</strong> OpenClaw 的本地知識儲存為什麼偏離早期 RAG 發展路線</li>
+<li><a href="/2026/12/06/openclaw-series-03-decoupling-vector-first-retrieval/">OpenClaw 如何擺脫早期 RAG 的向量優先檢索依賴（技術拆解）</a></li>
+</ol>
+</blockquote>
+<p><em>副標題：主報告；從需求擴張、模型能力演進與 Agent Runtime 架構演進觀察 OpenClaw</em></p>
+<h2 id="摘要"><a href="#摘要" class="headerlink" title="摘要"></a>摘要</h2><p>本文要回答的問題是：<code>OpenClaw</code> 的本地知識儲存，為什麼看起來偏離了早期 <code>RAG</code> 的標準技術路線。本文的核心結論是，這種偏離並不是因為 <code>OpenClaw</code> 放棄了檢索或反對 <code>RAG</code>，而是因為 2023–2026 年間三條變化逐步匯流：</p>
+<ol>
+<li>使用者需求從知識問答擴展到工具調用、長期狀態管理與真實任務執行；</li>
+<li>基礎模型因應這些需求而逐步強化 <code>reasoning-and-acting</code>、工具調用、結構化輸出與 agent loop 能力；</li>
+<li><code>RAG</code> 與上層系統架構也因此從早期 <code>embedding + vector index + retrieve-then-generate</code>，演進為 <code>hybrid retrieval + reranking + context construction + adaptive retrieval</code> 與更完整的 <code>agent runtime</code>。</li>
+</ol>
+<p>在這樣的背景下，<code>OpenClaw</code> 的本地知識儲存自然不再以向量索引作為唯一核心，而轉向 <code>workspace-first</code>、<code>Markdown-first</code>、<code>context-aware</code>、<code>session-aware</code> 的設計。關於這條需求驅動的模型能力演進脈絡，詳見系列第一篇<a href="/2026/12/06/openclaw-series-01-model-evolution-rag-to-agent-runtime/">〈模型能力演進如何促成 RAG 向 Agent Runtime 轉向〉</a>。</p>
+          <!--noindex-->
+            <div class="post-button">
+              <a class="btn" href="/2026/12/06/openclaw-series-02-local-knowledge-storage-vs-early-rag/#more" rel="contents">
+                閱讀全文 &raquo;
+              </a>
+            </div>
+          <!--/noindex-->
+        
+      
+    </div>
+
+    
+    
+    
+      <footer class="post-footer">
+        <div class="post-eof"></div>
+      </footer>
+  </article>
+  
+  
+  
+
+      
+  
+  
+  <article itemscope itemtype="http://schema.org/Article" class="post-block" lang="zh-TW">
+    <link itemprop="mainEntityOfPage" href="http://example.com/2026/12/06/openclaw-series-01-model-evolution-rag-to-agent-runtime/">
+
+    <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
+      <meta itemprop="image" content="/images/1123.jpg">
+      <meta itemprop="name" content="re-forest">
+      <meta itemprop="description" content="隨手筆記">
+    </span>
+
+    <span hidden itemprop="publisher" itemscope itemtype="http://schema.org/Organization">
+      <meta itemprop="name" content="re-forest 的部落格">
+    </span>
+      <header class="post-header">
+        <h2 class="post-title" itemprop="name headline">
+          
+            <a href="/2026/12/06/openclaw-series-01-model-evolution-rag-to-agent-runtime/" class="post-title-link" itemprop="url">OpenClaw 研究系列（一）：模型能力演進如何促成 RAG 向 Agent Runtime 轉向</a>
+        </h2>
+
+        <div class="post-meta">
+            <span class="post-meta-item">
+              <span class="post-meta-item-icon">
+                <i class="far fa-calendar"></i>
+              </span>
+              <span class="post-meta-item-text">發表於</span>
+              
+
+              <time title="創建時間：2026-12-06 19:00:00 / 修改時間：19:14:47" itemprop="dateCreated datePublished" datetime="2026-12-06T19:00:00+08:00">2026-12-06</time>
+            </span>
+            <span class="post-meta-item">
+              <span class="post-meta-item-icon">
+                <i class="far fa-folder"></i>
+              </span>
+              <span class="post-meta-item-text">分類於</span>
+                <span itemprop="about" itemscope itemtype="http://schema.org/Thing">
+                  <a href="/categories/AI-Agent/" itemprop="url" rel="index"><span itemprop="name">AI Agent</span></a>
+                </span>
+            </span>
+
+          
+
+        </div>
+      </header>
+
+    
+    
+    
+    <div class="post-body" itemprop="articleBody">
+
+      
+          <blockquote>
+<p><strong>OpenClaw 本地知識儲存與 RAG 演進研究系列</strong></p>
+<ol>
+<li><strong>（本篇）</strong> 模型能力演進如何促成 RAG 向 Agent Runtime 轉向</li>
+<li><a href="/2026/12/06/openclaw-series-02-local-knowledge-storage-vs-early-rag/">OpenClaw 的本地知識儲存為什麼偏離早期 RAG 發展路線</a></li>
+<li><a href="/2026/12/06/openclaw-series-03-decoupling-vector-first-retrieval/">OpenClaw 如何擺脫早期 RAG 的向量優先檢索依賴（技術拆解）</a></li>
+</ol>
+</blockquote>
+<p><em>副標題：一份以需求驅動為主軸的文獻回顧</em></p>
+<p>本篇負責建立「使用者需求、模型能力與系統架構」之間的演進脈絡；主報告<a href="/2026/12/06/openclaw-series-02-local-knowledge-storage-vs-early-rag/">〈OpenClaw 的本地知識儲存為什麼偏離早期 RAG 發展路線〉</a>則進一步聚焦於 <code>OpenClaw</code> 的系統定位與本地知識儲存設計。</p>
+<h2 id="摘要"><a href="#摘要" class="headerlink" title="摘要"></a>摘要</h2><p>本文關注的不是哪一個模型最會調用工具，而是：當應用需求從知識問答擴展到工具調用、長期狀態管理與真實任務執行時，模型能力與系統架構如何共同演進，並重新安置早期 <code>RAG</code> 的位置。</p>
+<p>本文的核心論點是：<strong>早期 RAG 之所以在後來被重新安置到 agent runtime 中，不是因為檢索失去價值，而是因為使用者需求已不再停留於知識問答，而擴展到工具調用、長期狀態管理與真實任務執行；在這種需求下，模型能力與系統架構都必須同步演進。</strong> 因此，本文不把 <code>RAG</code> 寫成被淘汰的舊技術，而把它視為在新需求下被重新定位的子系統：它從應用主體，逐步轉為 agent/runtime 中的 <code>memory recall</code>、<code>information acquisition</code>、<code>context construction</code> 與 <code>tool grounding</code> 能力之一。</p>
+          <!--noindex-->
+            <div class="post-button">
+              <a class="btn" href="/2026/12/06/openclaw-series-01-model-evolution-rag-to-agent-runtime/#more" rel="contents">
+                閱讀全文 &raquo;
+              </a>
+            </div>
+          <!--/noindex-->
+        
+      
+    </div>
+
+    
+    
+    
+      <footer class="post-footer">
+        <div class="post-eof"></div>
+      </footer>
+  </article>
+  
+  
+  
+
+      
+  
+  
+  <article itemscope itemtype="http://schema.org/Article" class="post-block" lang="zh-TW">
     <link itemprop="mainEntityOfPage" href="http://example.com/2022/11/20/Kubernetes-1-23-%E5%8D%87%E7%B4%9A-1-24-%E7%AF%80%E9%BB%9E%E9%8C%AF%E8%AA%A4%E5%8F%8A%E8%A7%A3%E6%B1%BA%E6%96%B9%E6%B3%95/">
 
     <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
@@ -743,235 +1004,6 @@
   
   
 
-      
-  
-  
-  <article itemscope itemtype="http://schema.org/Article" class="post-block" lang="zh-TW">
-    <link itemprop="mainEntityOfPage" href="http://example.com/2021/12/17/ubuntu-18-04-%E5%AE%89%E8%A3%9D-KVM/">
-
-    <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
-      <meta itemprop="image" content="/images/1123.jpg">
-      <meta itemprop="name" content="re-forest">
-      <meta itemprop="description" content="隨手筆記">
-    </span>
-
-    <span hidden itemprop="publisher" itemscope itemtype="http://schema.org/Organization">
-      <meta itemprop="name" content="re-forest 的部落格">
-    </span>
-      <header class="post-header">
-        <h2 class="post-title" itemprop="name headline">
-          
-            <a href="/2021/12/17/ubuntu-18-04-%E5%AE%89%E8%A3%9D-KVM/" class="post-title-link" itemprop="url">ubuntu 18.04 安裝 KVM</a>
-        </h2>
-
-        <div class="post-meta">
-            <span class="post-meta-item">
-              <span class="post-meta-item-icon">
-                <i class="far fa-calendar"></i>
-              </span>
-              <span class="post-meta-item-text">發表於</span>
-              
-
-              <time title="創建時間：2021-12-17 00:44:00 / 修改時間：00:46:48" itemprop="dateCreated datePublished" datetime="2021-12-17T00:44:00+08:00">2021-12-17</time>
-            </span>
-            <span class="post-meta-item">
-              <span class="post-meta-item-icon">
-                <i class="far fa-folder"></i>
-              </span>
-              <span class="post-meta-item-text">分類於</span>
-                <span itemprop="about" itemscope itemtype="http://schema.org/Thing">
-                  <a href="/categories/linux/" itemprop="url" rel="index"><span itemprop="name">linux</span></a>
-                </span>
-            </span>
-
-          
-
-        </div>
-      </header>
-
-    
-    
-    
-    <div class="post-body" itemprop="articleBody">
-
-      
-          <h2 id="ubuntu-18-04-安裝-KVM"><a href="#ubuntu-18-04-安裝-KVM" class="headerlink" title="ubuntu 18.04 安裝 KVM"></a>ubuntu 18.04 安裝 KVM</h2>
-          <!--noindex-->
-            <div class="post-button">
-              <a class="btn" href="/2021/12/17/ubuntu-18-04-%E5%AE%89%E8%A3%9D-KVM/#more" rel="contents">
-                閱讀全文 &raquo;
-              </a>
-            </div>
-          <!--/noindex-->
-        
-      
-    </div>
-
-    
-    
-    
-      <footer class="post-footer">
-        <div class="post-eof"></div>
-      </footer>
-  </article>
-  
-  
-  
-
-      
-  
-  
-  <article itemscope itemtype="http://schema.org/Article" class="post-block" lang="zh-TW">
-    <link itemprop="mainEntityOfPage" href="http://example.com/2021/12/16/AWS-ECR-Elastic-Container-Registry-%E4%BD%BF%E7%94%A8/">
-
-    <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
-      <meta itemprop="image" content="/images/1123.jpg">
-      <meta itemprop="name" content="re-forest">
-      <meta itemprop="description" content="隨手筆記">
-    </span>
-
-    <span hidden itemprop="publisher" itemscope itemtype="http://schema.org/Organization">
-      <meta itemprop="name" content="re-forest 的部落格">
-    </span>
-      <header class="post-header">
-        <h2 class="post-title" itemprop="name headline">
-          
-            <a href="/2021/12/16/AWS-ECR-Elastic-Container-Registry-%E4%BD%BF%E7%94%A8/" class="post-title-link" itemprop="url">AWS  ECR ( Elastic Container Registry ) 使用</a>
-        </h2>
-
-        <div class="post-meta">
-            <span class="post-meta-item">
-              <span class="post-meta-item-icon">
-                <i class="far fa-calendar"></i>
-              </span>
-              <span class="post-meta-item-text">發表於</span>
-              
-
-              <time title="創建時間：2021-12-16 23:44:00 / 修改時間：23:45:15" itemprop="dateCreated datePublished" datetime="2021-12-16T23:44:00+08:00">2021-12-16</time>
-            </span>
-            <span class="post-meta-item">
-              <span class="post-meta-item-icon">
-                <i class="far fa-folder"></i>
-              </span>
-              <span class="post-meta-item-text">分類於</span>
-                <span itemprop="about" itemscope itemtype="http://schema.org/Thing">
-                  <a href="/categories/AWS/" itemprop="url" rel="index"><span itemprop="name">AWS</span></a>
-                </span>
-            </span>
-
-          
-
-        </div>
-      </header>
-
-    
-    
-    
-    <div class="post-body" itemprop="articleBody">
-
-      
-          <h2 id="AWS-ECR-Elastic-Container-Registry-使用"><a href="#AWS-ECR-Elastic-Container-Registry-使用" class="headerlink" title="AWS  ECR ( Elastic Container Registry ) 使用"></a>AWS  ECR ( Elastic Container Registry ) 使用</h2><blockquote>
-<p>Amazon Elastic Container Registry (ECR) 是一個全受管Docker 容器登錄檔，可隨時隨地輕鬆存放、共享及部署容器映像。</p>
-</blockquote>
-          <!--noindex-->
-            <div class="post-button">
-              <a class="btn" href="/2021/12/16/AWS-ECR-Elastic-Container-Registry-%E4%BD%BF%E7%94%A8/#more" rel="contents">
-                閱讀全文 &raquo;
-              </a>
-            </div>
-          <!--/noindex-->
-        
-      
-    </div>
-
-    
-    
-    
-      <footer class="post-footer">
-        <div class="post-eof"></div>
-      </footer>
-  </article>
-  
-  
-  
-
-      
-  
-  
-  <article itemscope itemtype="http://schema.org/Article" class="post-block" lang="zh-TW">
-    <link itemprop="mainEntityOfPage" href="http://example.com/2021/12/15/Cloudflare%E5%BF%AB%E5%8F%96%E6%B8%85%E9%99%A4/">
-
-    <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
-      <meta itemprop="image" content="/images/1123.jpg">
-      <meta itemprop="name" content="re-forest">
-      <meta itemprop="description" content="隨手筆記">
-    </span>
-
-    <span hidden itemprop="publisher" itemscope itemtype="http://schema.org/Organization">
-      <meta itemprop="name" content="re-forest 的部落格">
-    </span>
-      <header class="post-header">
-        <h2 class="post-title" itemprop="name headline">
-          
-            <a href="/2021/12/15/Cloudflare%E5%BF%AB%E5%8F%96%E6%B8%85%E9%99%A4/" class="post-title-link" itemprop="url">Cloudflare快取清除</a>
-        </h2>
-
-        <div class="post-meta">
-            <span class="post-meta-item">
-              <span class="post-meta-item-icon">
-                <i class="far fa-calendar"></i>
-              </span>
-              <span class="post-meta-item-text">發表於</span>
-              
-
-              <time title="創建時間：2021-12-15 16:17:00 / 修改時間：16:17:55" itemprop="dateCreated datePublished" datetime="2021-12-15T16:17:00+08:00">2021-12-15</time>
-            </span>
-            <span class="post-meta-item">
-              <span class="post-meta-item-icon">
-                <i class="far fa-folder"></i>
-              </span>
-              <span class="post-meta-item-text">分類於</span>
-                <span itemprop="about" itemscope itemtype="http://schema.org/Thing">
-                  <a href="/categories/cloudflare/" itemprop="url" rel="index"><span itemprop="name">cloudflare</span></a>
-                </span>
-            </span>
-
-          
-
-        </div>
-      </header>
-
-    
-    
-    
-    <div class="post-body" itemprop="articleBody">
-
-      
-          <h2 id="Cloudflare快取清除"><a href="#Cloudflare快取清除" class="headerlink" title="Cloudflare快取清除"></a>Cloudflare快取清除</h2><blockquote>
-<p>通過使用 Cloudflare api 進行快取清除</p>
-</blockquote>
-          <!--noindex-->
-            <div class="post-button">
-              <a class="btn" href="/2021/12/15/Cloudflare%E5%BF%AB%E5%8F%96%E6%B8%85%E9%99%A4/#more" rel="contents">
-                閱讀全文 &raquo;
-              </a>
-            </div>
-          <!--/noindex-->
-        
-      
-    </div>
-
-    
-    
-    
-      <footer class="post-footer">
-        <div class="post-eof"></div>
-      </footer>
-  </article>
-  
-  
-  
-
 
   
   <nav class="pagination">
@@ -1043,20 +1075,20 @@
       <div class="site-state-item site-state-posts">
           <a href="/archives/">
         
-          <span class="site-state-item-count">15</span>
+          <span class="site-state-item-count">18</span>
           <span class="site-state-item-name">文章</span>
         </a>
       </div>
       <div class="site-state-item site-state-categories">
             <a href="/categories/">
           
-        <span class="site-state-item-count">6</span>
+        <span class="site-state-item-count">7</span>
         <span class="site-state-item-name">分類</span></a>
       </div>
       <div class="site-state-item site-state-tags">
             <a href="/tags/">
           
-        <span class="site-state-item-count">15</span>
+        <span class="site-state-item-count">22</span>
         <span class="site-state-item-name">標籤</span></a>
       </div>
   </nav>
@@ -1091,7 +1123,7 @@
 <div class="copyright">
   
   &copy; 
-  <span itemprop="copyrightYear">2022</span>
+  <span itemprop="copyrightYear">2026</span>
   <span class="with-love">
     <i class="fa fa-heart"></i>
   </span>
