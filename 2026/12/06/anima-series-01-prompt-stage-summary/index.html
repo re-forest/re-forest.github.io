@@ -1,0 +1,504 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=2">
+<meta name="theme-color" content="#222">
+<meta name="generator" content="Hexo 5.4.0">
+  <link rel="apple-touch-icon" sizes="180x180" href="/images/apple-touch-icon-next.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="/images/favicon-32x32-next.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="/images/favicon-16x16-next.png">
+  <link rel="mask-icon" href="/images/logo.svg" color="#222">
+
+<link rel="stylesheet" href="/css/main.css">
+
+
+<link rel="stylesheet" href="/lib/font-awesome/css/all.min.css">
+
+<script id="hexo-configurations">
+    var NexT = window.NexT || {};
+    var CONFIG = {"hostname":"example.com","root":"/","scheme":"Pisces","version":"7.8.0","exturl":false,"sidebar":{"position":"left","display":"always","padding":18,"offset":12,"onmobile":false},"copycode":{"enable":false,"show_result":false,"style":null},"back2top":{"enable":true,"sidebar":false,"scrollpercent":true},"bookmark":{"enable":false,"color":"#222","save":"auto"},"fancybox":false,"mediumzoom":false,"lazyload":false,"pangu":false,"comments":{"style":"tabs","active":null,"storage":true,"lazyload":false,"nav":null},"algolia":{"hits":{"per_page":10},"labels":{"input_placeholder":"Search for Posts","hits_empty":"We didn't find any results for the search: ${query}","hits_stats":"${hits} results found in ${time} ms"}},"localsearch":{"enable":true,"trigger":"auto","top_n_per_article":1,"unescape":false,"preload":false},"motion":{"enable":true,"async":false,"transition":{"post_block":"fadeIn","post_header":"slideDownIn","post_body":"slideDownIn","coll_header":"slideLeftIn","sidebar":"slideUpIn"}},"path":"search.xml"};
+  </script>
+
+  <meta name="description" content="Anima 提示詞與美學控制研究系列  （本篇） Anima 提示詞的階段性認知：關於 tag、自然語言與模型理解 Anima 提示詞結構技術指南：依模型卡與公開說明重建的 Prompt 構成方法 Anima 美學標籤的技術定位與解讀邊界   這篇不是 Anima 入門，也不是提示詞大全，而是我在一段時間使用之後，對它目前形成的一版階段性理解。 如果讀者本來就有 Stable Diffusion">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Anima 提示詞研究系列（一）：階段性認知——關於 Tag、自然語言與模型理解">
+<meta property="og:url" content="http://example.com/2026/12/06/anima-series-01-prompt-stage-summary/index.html">
+<meta property="og:site_name" content="re-forest 的部落格">
+<meta property="og:description" content="Anima 提示詞與美學控制研究系列  （本篇） Anima 提示詞的階段性認知：關於 tag、自然語言與模型理解 Anima 提示詞結構技術指南：依模型卡與公開說明重建的 Prompt 構成方法 Anima 美學標籤的技術定位與解讀邊界   這篇不是 Anima 入門，也不是提示詞大全，而是我在一段時間使用之後，對它目前形成的一版階段性理解。 如果讀者本來就有 Stable Diffusion">
+<meta property="og:locale" content="zh_TW">
+<meta property="article:published_time" content="2026-12-06T11:20:00.000Z">
+<meta property="article:modified_time" content="2026-12-06T11:31:01.344Z">
+<meta property="article:author" content="re-forest">
+<meta property="article:tag" content="Anima">
+<meta property="article:tag" content="Prompt Engineering">
+<meta property="article:tag" content="Text-to-Image">
+<meta property="article:tag" content="Danbooru Tags">
+<meta name="twitter:card" content="summary">
+
+<link rel="canonical" href="http://example.com/2026/12/06/anima-series-01-prompt-stage-summary/">
+
+
+<script id="page-configurations">
+  // https://hexo.io/docs/variables.html
+  CONFIG.page = {
+    sidebar: "",
+    isHome : false,
+    isPost : true,
+    lang   : 'zh-TW'
+  };
+</script>
+
+  <title>Anima 提示詞研究系列（一）：階段性認知——關於 Tag、自然語言與模型理解 | re-forest 的部落格</title>
+  
+
+
+
+
+
+
+  <noscript>
+  <style>
+  .use-motion .brand,
+  .use-motion .menu-item,
+  .sidebar-inner,
+  .use-motion .post-block,
+  .use-motion .pagination,
+  .use-motion .comments,
+  .use-motion .post-header,
+  .use-motion .post-body,
+  .use-motion .collection-header { opacity: initial; }
+
+  .use-motion .site-title,
+  .use-motion .site-subtitle {
+    opacity: initial;
+    top: initial;
+  }
+
+  .use-motion .logo-line-before i { left: initial; }
+  .use-motion .logo-line-after i { right: initial; }
+  </style>
+</noscript>
+
+</head>
+
+<body itemscope itemtype="http://schema.org/WebPage">
+  <div class="container use-motion">
+    <div class="headband"></div>
+
+    <header class="header" itemscope itemtype="http://schema.org/WPHeader">
+      <div class="header-inner"><div class="site-brand-container">
+  <div class="site-nav-toggle">
+    <div class="toggle" aria-label="切換導航欄">
+      <span class="toggle-line toggle-line-first"></span>
+      <span class="toggle-line toggle-line-middle"></span>
+      <span class="toggle-line toggle-line-last"></span>
+    </div>
+  </div>
+
+  <div class="site-meta">
+
+    <a href="/" class="brand" rel="start">
+      <span class="logo-line-before"><i></i></span>
+      <h1 class="site-title">re-forest 的部落格</h1>
+      <span class="logo-line-after"><i></i></span>
+    </a>
+  </div>
+
+  <div class="site-nav-right">
+    <div class="toggle popup-trigger">
+        <i class="fa fa-search fa-fw fa-lg"></i>
+    </div>
+  </div>
+</div>
+
+
+
+
+<nav class="site-nav">
+  <ul id="menu" class="main-menu menu">
+        <li class="menu-item menu-item-home">
+
+    <a href="/" rel="section"><i class="fa fa-home fa-fw"></i>首頁</a>
+
+  </li>
+        <li class="menu-item menu-item-tags">
+
+    <a href="/tags/" rel="section"><i class="fa fa-tags fa-fw"></i>標籤</a>
+
+  </li>
+        <li class="menu-item menu-item-categories">
+
+    <a href="/categories/" rel="section"><i class="fa fa-th fa-fw"></i>分類</a>
+
+  </li>
+        <li class="menu-item menu-item-archives">
+
+    <a href="/archives/" rel="section"><i class="fa fa-archive fa-fw"></i>歸檔</a>
+
+  </li>
+      <li class="menu-item menu-item-search">
+        <a role="button" class="popup-trigger"><i class="fa fa-search fa-fw"></i>搜尋
+        </a>
+      </li>
+  </ul>
+</nav>
+
+
+
+  <div class="search-pop-overlay">
+    <div class="popup search-popup">
+        <div class="search-header">
+  <span class="search-icon">
+    <i class="fa fa-search"></i>
+  </span>
+  <div class="search-input-container">
+    <input autocomplete="off" autocapitalize="off"
+           placeholder="搜尋..." spellcheck="false"
+           type="search" class="search-input">
+  </div>
+  <span class="popup-btn-close">
+    <i class="fa fa-times-circle"></i>
+  </span>
+</div>
+<div id="search-result">
+  <div id="no-result">
+    <i class="fa fa-spinner fa-pulse fa-5x fa-fw"></i>
+  </div>
+</div>
+
+    </div>
+  </div>
+
+</div>
+    </header>
+
+    
+  <div class="back-to-top">
+    <i class="fa fa-arrow-up"></i>
+    <span>0%</span>
+  </div>
+  <div class="reading-progress-bar"></div>
+
+
+    <main class="main">
+      <div class="main-inner">
+        <div class="content-wrap">
+          
+
+          <div class="content post posts-expand">
+            
+
+    
+  
+  
+  <article itemscope itemtype="http://schema.org/Article" class="post-block" lang="zh-TW">
+    <link itemprop="mainEntityOfPage" href="http://example.com/2026/12/06/anima-series-01-prompt-stage-summary/">
+
+    <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
+      <meta itemprop="image" content="/images/1123.jpg">
+      <meta itemprop="name" content="re-forest">
+      <meta itemprop="description" content="隨手筆記">
+    </span>
+
+    <span hidden itemprop="publisher" itemscope itemtype="http://schema.org/Organization">
+      <meta itemprop="name" content="re-forest 的部落格">
+    </span>
+      <header class="post-header">
+        <h1 class="post-title" itemprop="name headline">
+          Anima 提示詞研究系列（一）：階段性認知——關於 Tag、自然語言與模型理解
+        </h1>
+
+        <div class="post-meta">
+            <span class="post-meta-item">
+              <span class="post-meta-item-icon">
+                <i class="far fa-calendar"></i>
+              </span>
+              <span class="post-meta-item-text">發表於</span>
+              
+
+              <time title="創建時間：2026-12-06 19:20:00 / 修改時間：19:31:01" itemprop="dateCreated datePublished" datetime="2026-12-06T19:20:00+08:00">2026-12-06</time>
+            </span>
+            <span class="post-meta-item">
+              <span class="post-meta-item-icon">
+                <i class="far fa-folder"></i>
+              </span>
+              <span class="post-meta-item-text">分類於</span>
+                <span itemprop="about" itemscope itemtype="http://schema.org/Thing">
+                  <a href="/categories/AI-%E7%B9%AA%E5%9C%96/" itemprop="url" rel="index"><span itemprop="name">AI 繪圖</span></a>
+                </span>
+            </span>
+
+          
+
+        </div>
+      </header>
+
+    
+    
+    
+    <div class="post-body" itemprop="articleBody">
+
+      
+        <blockquote>
+<p><strong>Anima 提示詞與美學控制研究系列</strong></p>
+<ol>
+<li><strong>（本篇）</strong> Anima 提示詞的階段性認知：關於 tag、自然語言與模型理解</li>
+<li><a href="/2026/12/06/anima-series-02-prompt-structure-guide/">Anima 提示詞結構技術指南：依模型卡與公開說明重建的 Prompt 構成方法</a></li>
+<li><a href="/2026/12/06/anima-series-03-aesthetic-tags-guide/">Anima 美學標籤的技術定位與解讀邊界</a></li>
+</ol>
+</blockquote>
+<p>這篇不是 Anima 入門，也不是提示詞大全，而是我在一段時間使用之後，對它目前形成的一版階段性理解。</p>
+<p>如果讀者本來就有 Stable Diffusion、Danbooru tag、CFG / sampler 之類的基本經驗，那我認為在進入 Anima 之前，最重要的事情不是立刻學新技巧，而是先修正幾個既有預設。</p>
+<p>我想先講一個我自己覺得很關鍵的前提：<strong>Anima 不能直接用 SDXL 的方式去理解。</strong> 這句話不是單純在分模型血統，而是因為它會直接影響你怎麼看 prompt、怎麼分配自然語言與 tag 的工作，以及你會不會把一些 SDXL 的習慣原封不動帶進來。</p>
+<span id="more"></span>
+
+<h2 id="從文本路徑與-Adapter-看待-Anima"><a href="#從文本路徑與-Adapter-看待-Anima" class="headerlink" title="從文本路徑與 Adapter 看待 Anima"></a>從文本路徑與 Adapter 看待 Anima</h2><p>從公開資訊來看，Anima 是建立在 <code>NVIDIA Cosmos-Predict2-2B</code> 衍生路線上的 <code>2B text-to-image</code> 模型。模型卡裡也明確寫到，它使用的是 <code>qwen_3_06b_base.safetensors</code> 這條文字編碼路徑，另外還有 <code>LLM adapter</code> 參與文本處理（來源：Anima model card）。對我來說，這件事的重要性在於：Anima 的文字理解方式與提示詞工作邏輯，本來就不適合直接套用 SDXL 的預設框架來看。</p>
+<p>不過，我也不想把這件事說得太簡單。我不太傾向把它理解成「完整地把一個聊天式大語言模型直接拿來吃 prompt」那種直線結構；比較穩妥的說法應該是，Anima 的文本訊號在進入圖像模型之前，還經過了一層額外的轉接與對齊，而這部分不能完全忽略。</p>
+<p>這也是我後來開始注意 <code>adapter</code> 的原因。如果只看表面，很容易把 text encoder 當成唯一的文字入口，好像 prompt 的理解品質主要取決於「這顆文字模型夠不夠強」。但從模型卡和作者後續公開談到的訓練經驗來看，事情沒有這麼單純。</p>
+<p>模型卡裡有一句很值得注意：<code>The adapter itself contains a surprising amount of knowledge and is easy to degrade by training it.</code>（來源：Anima model card）。另外，作者在後續討論裡也提到，重新訓練新的 adapter 去對齊既有 text embeddings、讓模型重新產生 coherent images，本身不算最困難；比較花時間的是把角色與風格相關的知識追回來（來源：Hugging Face discussion #67, <code>tdrussell</code>）。</p>
+<p>這點對使用這個模型很重要，因為它不是把 Anima 的 prompt 響應分解成「text encoder 把字讀進去，然後圖像模型負責出圖」這麼單純的兩段式流程。至少對我使用上來說，這比較像是在告訴我：理解 Anima 的 prompt 響應時，不要把整個問題過度簡化。</p>
+<h2 id="能理解自然語言，不等於自然語言就是主控制器"><a href="#能理解自然語言，不等於自然語言就是主控制器" class="headerlink" title="能理解自然語言，不等於自然語言就是主控制器"></a>能理解自然語言，不等於自然語言就是主控制器</h2><p>也正因為如此，我現在比較不會直接接受一種很常見的說法：既然 Anima 能吃自然語言，而且文本路徑比 SDXL 更先進，那自然語言應該就會比 tag 更值得依賴。至少以我目前的使用經驗來看，我不會這樣下結論。</p>
+<p>我覺得這裡有一個必須拆開講的問題：<strong>模型能不能理解某種描述，和那種描述是不是更穩定的控制方式，其實是兩件不同的事。</strong></p>
+<p>從官方模型卡來看，Anima 的訓練資料本身就不是單一路徑。它同時使用了 <code>Danbooru-style tags</code>、<code>natural language captions</code>，以及兩者的混合形式。<code>Preview2</code> 還加入了 regularization dataset，用來改善自然語言理解，並保留一部分非動漫領域的知識。所以如果只問「Anima 懂不懂自然語言」，那答案應該是懂，而且這件事本來就是它設計的一部分。</p>
+<p>但如果問題換成「自然語言是不是因此就成了主控制器」，我的回答就會保留很多。因為至少在我目前的使用經驗裡，對於那些可明確對應、可 canonical 化的內容，例如髮色、眼色、服裝單品、姿勢、角色屬性、某些物件與構圖錨點，Danbooru-style tags 仍然通常是更直接、也更穩定的訊號。相較之下，自然語言當然能提供更完整的畫面語義，但它本身也更容易承載模糊、轉述、冗餘與多義性。</p>
+<p>所以我現在不太把 Anima 理解成「tag 可以退到後面，NL 接手主控制」的模型。我比較傾向把它理解成：它同時吃 tag 與自然語言，但這兩者在 prompt 裡承擔的工作並不完全對等。如果一個資訊本身就能被穩定地 canonical 化，那 tag 目前通常還是我更優先依賴的控制方式；而自然語言真正的價值，更多是在補足 tag 不擅長處理的那部分語義。</p>
+<p>另外，我自己目前也會替自然語言再補一個邊界：<strong>它可以幫助模型組織、補充、串接已有的訊號，但不能替模型補上原本就沒有學穩的概念。</strong></p>
+<p>換句話說，如果某個概念、某種物件、某種關係，本來就不在模型比較穩定的理解範圍內，那麼把它寫成更完整、更自然的描述，也不代表模型就一定能準確生成。自然語言可以改善表達方式，但不能憑空補出模型原本沒有掌握的東西。這也是我現在對 NL 的看法會比較保留的原因：它很有用，但它更像是在整理與補足，而不是無中生有。</p>
+<h2 id="訊號分配：什麼該交給-Tag，什麼該交給自然語言"><a href="#訊號分配：什麼該交給-Tag，什麼該交給自然語言" class="headerlink" title="訊號分配：什麼該交給 Tag，什麼該交給自然語言"></a>訊號分配：什麼該交給 Tag，什麼該交給自然語言</h2><p>如果要把這件事講得再具體一點，我目前會把 prompt 裡的資訊先粗略分成兩類：</p>
+<ul>
+<li><strong>需要直接命中、不希望漂移的具體內容</strong>：例如人物屬性、髮色眼色、服裝單品、姿勢、鏡頭 framing，或某些本來就有穩定對應的物件。對這類內容，我目前幾乎還是會優先交給 tag，因為它們的對應關係更短、更明確，使用起來也更容易維持穩定。</li>
+<li><strong>偏向畫面語義與狀態的內容</strong>：例如情緒氛圍、光線如何作用在人物身上、背景元素和主體之間有沒有形成互動、畫面的節奏感、某個瞬間正在發生什麼，或者一些不容易被單一 canonical tag 充分覆蓋的構圖語義。這些地方，我目前才會更明確地依賴自然語言。</li>
+</ul>
+<p>換句話說，我現在不再把 prompt 理解成「tag 多一點還是 prose 多一點」的比例問題，而比較像是一種<strong>訊號分配問題</strong>：不同性質的資訊，到底應該交給哪種方式處理，才比較不容易失真。</p>
+<p>這也讓我重新理解了一件事：自然語言在 Anima 裡的作用，不是單純讓 prompt 看起來更像人話，而是讓 prompt 不只是在列屬性。它的價值不在於取代 tag，而在於把畫面講通，讓 prompt 不只是告訴模型「有什麼」，也開始交代「現在是什麼狀態」、「畫面中的元素怎麼互相影響」、「這張圖為什麼不是單純站樁」。</p>
+<h3 id="避免低價值重複"><a href="#避免低價值重複" class="headerlink" title="避免低價值重複"></a>避免低價值重複</h3><p>但反過來說，NL 也很容易被誤用。以我目前的使用感受來說，我最不信任的一種寫法，就是<strong>低價值重複</strong>——也就是 NL 表面上看起來像句子，但實際上只是把 tag 改寫成英文再念一次。</p>
+<p>這樣的 prompt 乍看同時用了 tag 與自然語言，實際上卻沒有增加新的控制訊息，只是在消耗 prompt 預算。如果自然語言沒有真的補到 tag 難以處理的部分，那它的存在感其實不高。</p>
+<p>所以我現在比較接受的一條思路，不是把所有想法都往自然語言裡塞，而是先判斷哪些資訊真的會改變畫面的成立方式，再決定它應該交給 tag 還是交給 NL。對我來說，好的 NL 不應該只是補字數，也不應該只是堆抽象詞，它比較像是在處理那些和畫面狀態、場景氣氛、互動關係有關的內容。</p>
+<h2 id="階段性總結"><a href="#階段性總結" class="headerlink" title="階段性總結"></a>階段性總結</h2><p>我現在對 Anima 的感受，也因此變得比較平衡一些。它確實比我原本預期中更能接住自然語言，但這不代表我會把 prompt 的主控制權直接交給自然語言。至少在很多具體、可明確對應的內容上，我目前還是更傾向先相信 tag 的控制穩定性；而自然語言，我會把它放在補足畫面語義的位置上。</p>
+<p>如果要把我目前的階段性理解濃縮成幾句話，大概會是這樣：</p>
+<ul>
+<li>Anima 不適合直接用 SDXL 的提示詞框架去理解。</li>
+<li>它的文本路徑不只是單一 text encoder，adapter 也是其中不能完全忽略的一環（來源：Anima model card；Hugging Face discussion #67, <code>tdrussell</code>）。</li>
+<li>從公開資訊來看，adapter 會影響最終結果；至於它和其他部分之間的相對權重，我不打算在這篇裡進一步推論。</li>
+<li>Anima 確實支援自然語言，但這不等於自然語言在控制上自然高於 tag。</li>
+<li>對可 canonical 化的具體屬性，tag 目前通常仍然是更穩定的控制來源。</li>
+<li>自然語言的價值，更多是在補足畫面語義、氣氛、空間關係與互動，而不是取代 tag。</li>
+</ul>
+<p>當然，這些還不是定論，而是我現階段反覆使用之後，暫時成立的一版工作性理解。下一篇<a href="/2026/12/06/anima-series-02-prompt-structure-guide/">〈Anima 提示詞結構技術指南〉</a>會回到官方模型卡，把這套思路整理成具體的三層 Prompt 構成方法。</p>
+
+    </div>
+
+    
+    
+    
+
+      <footer class="post-footer">
+          <div class="post-tags">
+              <a href="/tags/Anima/" rel="tag"># Anima</a>
+              <a href="/tags/Prompt-Engineering/" rel="tag"># Prompt Engineering</a>
+              <a href="/tags/Text-to-Image/" rel="tag"># Text-to-Image</a>
+              <a href="/tags/Danbooru-Tags/" rel="tag"># Danbooru Tags</a>
+          </div>
+
+        
+
+
+        
+    <div class="post-nav">
+      <div class="post-nav-item">
+    <a href="/2026/12/06/openclaw-series-03-decoupling-vector-first-retrieval/" rel="prev" title="OpenClaw 研究系列（三）：OpenClaw 如何擺脫早期 RAG 的向量優先檢索依賴（技術拆解）">
+      <i class="fa fa-chevron-left"></i> OpenClaw 研究系列（三）：OpenClaw 如何擺脫早期 RAG 的向量優先檢索依賴（技術拆解）
+    </a></div>
+      <div class="post-nav-item">
+    <a href="/2026/12/06/anima-series-02-prompt-structure-guide/" rel="next" title="Anima 提示詞研究系列（二）：提示詞結構技術指南（依模型卡重建的構成方法）">
+      Anima 提示詞研究系列（二）：提示詞結構技術指南（依模型卡重建的構成方法） <i class="fa fa-chevron-right"></i>
+    </a></div>
+    </div>
+      </footer>
+    
+  </article>
+  
+  
+  
+
+
+
+          </div>
+          
+
+<script>
+  window.addEventListener('tabs:register', () => {
+    let { activeClass } = CONFIG.comments;
+    if (CONFIG.comments.storage) {
+      activeClass = localStorage.getItem('comments_active') || activeClass;
+    }
+    if (activeClass) {
+      let activeTab = document.querySelector(`a[href="#comment-${activeClass}"]`);
+      if (activeTab) {
+        activeTab.click();
+      }
+    }
+  });
+  if (CONFIG.comments.storage) {
+    window.addEventListener('tabs:click', event => {
+      if (!event.target.matches('.tabs-comment .tab-content .tab-pane')) return;
+      let commentClass = event.target.classList[1];
+      localStorage.setItem('comments_active', commentClass);
+    });
+  }
+</script>
+
+        </div>
+          
+  
+  <div class="toggle sidebar-toggle">
+    <span class="toggle-line toggle-line-first"></span>
+    <span class="toggle-line toggle-line-middle"></span>
+    <span class="toggle-line toggle-line-last"></span>
+  </div>
+
+  <aside class="sidebar">
+    <div class="sidebar-inner">
+
+      <ul class="sidebar-nav motion-element">
+        <li class="sidebar-nav-toc">
+          文章目錄
+        </li>
+        <li class="sidebar-nav-overview">
+          本站概要
+        </li>
+      </ul>
+
+      <!--noindex-->
+      <div class="post-toc-wrap sidebar-panel">
+          <div class="post-toc motion-element"><ol class="nav"><li class="nav-item nav-level-2"><a class="nav-link" href="#%E5%BE%9E%E6%96%87%E6%9C%AC%E8%B7%AF%E5%BE%91%E8%88%87-Adapter-%E7%9C%8B%E5%BE%85-Anima"><span class="nav-number">1.</span> <span class="nav-text">從文本路徑與 Adapter 看待 Anima</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E8%83%BD%E7%90%86%E8%A7%A3%E8%87%AA%E7%84%B6%E8%AA%9E%E8%A8%80%EF%BC%8C%E4%B8%8D%E7%AD%89%E6%96%BC%E8%87%AA%E7%84%B6%E8%AA%9E%E8%A8%80%E5%B0%B1%E6%98%AF%E4%B8%BB%E6%8E%A7%E5%88%B6%E5%99%A8"><span class="nav-number">2.</span> <span class="nav-text">能理解自然語言，不等於自然語言就是主控制器</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E8%A8%8A%E8%99%9F%E5%88%86%E9%85%8D%EF%BC%9A%E4%BB%80%E9%BA%BC%E8%A9%B2%E4%BA%A4%E7%B5%A6-Tag%EF%BC%8C%E4%BB%80%E9%BA%BC%E8%A9%B2%E4%BA%A4%E7%B5%A6%E8%87%AA%E7%84%B6%E8%AA%9E%E8%A8%80"><span class="nav-number">3.</span> <span class="nav-text">訊號分配：什麼該交給 Tag，什麼該交給自然語言</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#%E9%81%BF%E5%85%8D%E4%BD%8E%E5%83%B9%E5%80%BC%E9%87%8D%E8%A4%87"><span class="nav-number">3.1.</span> <span class="nav-text">避免低價值重複</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E9%9A%8E%E6%AE%B5%E6%80%A7%E7%B8%BD%E7%B5%90"><span class="nav-number">4.</span> <span class="nav-text">階段性總結</span></a></li></ol></div>
+      </div>
+      <!--/noindex-->
+
+      <div class="site-overview-wrap sidebar-panel">
+        <div class="site-author motion-element" itemprop="author" itemscope itemtype="http://schema.org/Person">
+    <img class="site-author-image" itemprop="image" alt="re-forest"
+      src="/images/1123.jpg">
+  <p class="site-author-name" itemprop="name">re-forest</p>
+  <div class="site-description" itemprop="description">隨手筆記</div>
+</div>
+<div class="site-state-wrap motion-element">
+  <nav class="site-state">
+      <div class="site-state-item site-state-posts">
+          <a href="/archives/">
+        
+          <span class="site-state-item-count">21</span>
+          <span class="site-state-item-name">文章</span>
+        </a>
+      </div>
+      <div class="site-state-item site-state-categories">
+            <a href="/categories/">
+          
+        <span class="site-state-item-count">8</span>
+        <span class="site-state-item-name">分類</span></a>
+      </div>
+      <div class="site-state-item site-state-tags">
+            <a href="/tags/">
+          
+        <span class="site-state-item-count">27</span>
+        <span class="site-state-item-name">標籤</span></a>
+      </div>
+  </nav>
+</div>
+  <div class="links-of-author motion-element">
+      <span class="links-of-author-item">
+        <a href="https://github.com/re-forest" title="GitHub → https:&#x2F;&#x2F;github.com&#x2F;re-forest" rel="noopener" target="_blank"><i class="fab fa-github fa-fw"></i>GitHub</a>
+      </span>
+      <span class="links-of-author-item">
+        <a href="https://twitter.com/betaghost1" title="Twitter → https:&#x2F;&#x2F;twitter.com&#x2F;betaghost1" rel="noopener" target="_blank"><i class="fab fa-twitter fa-fw"></i>Twitter</a>
+      </span>
+  </div>
+
+
+
+      </div>
+
+    </div>
+  </aside>
+  <div id="sidebar-dimmer"></div>
+
+
+      </div>
+    </main>
+
+    <footer class="footer">
+      <div class="footer-inner">
+        
+
+        
+
+<div class="copyright">
+  
+  &copy; 
+  <span itemprop="copyrightYear">2026</span>
+  <span class="with-love">
+    <i class="fa fa-heart"></i>
+  </span>
+  <span class="author" itemprop="copyrightHolder">re-forest</span>
+</div>
+  <div class="powered-by">由 <a href="https://hexo.io/" class="theme-link" rel="noopener" target="_blank">Hexo</a> & <a href="https://pisces.theme-next.org/" class="theme-link" rel="noopener" target="_blank">NexT.Pisces</a> 強力驅動
+  </div>
+
+        
+
+
+
+
+
+
+
+
+      </div>
+    </footer>
+  </div>
+
+  
+  <script src="/lib/anime.min.js"></script>
+  <script src="/lib/velocity/velocity.min.js"></script>
+  <script src="/lib/velocity/velocity.ui.min.js"></script>
+
+<script src="/js/utils.js"></script>
+
+<script src="/js/motion.js"></script>
+
+
+<script src="/js/schemes/pisces.js"></script>
+
+
+<script src="/js/next-boot.js"></script>
+
+
+
+
+  
+
+
+
+
+  
+<script src="/js/local-search.js"></script>
+
+
+
+
+
+
+
+
+
+
+
+
+
+  
+
+  
+
+</body>
+</html>

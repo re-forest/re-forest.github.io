@@ -1,0 +1,665 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=2">
+<meta name="theme-color" content="#222">
+<meta name="generator" content="Hexo 5.4.0">
+  <link rel="apple-touch-icon" sizes="180x180" href="/images/apple-touch-icon-next.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="/images/favicon-32x32-next.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="/images/favicon-16x16-next.png">
+  <link rel="mask-icon" href="/images/logo.svg" color="#222">
+
+<link rel="stylesheet" href="/css/main.css">
+
+
+<link rel="stylesheet" href="/lib/font-awesome/css/all.min.css">
+
+<script id="hexo-configurations">
+    var NexT = window.NexT || {};
+    var CONFIG = {"hostname":"example.com","root":"/","scheme":"Pisces","version":"7.8.0","exturl":false,"sidebar":{"position":"left","display":"always","padding":18,"offset":12,"onmobile":false},"copycode":{"enable":false,"show_result":false,"style":null},"back2top":{"enable":true,"sidebar":false,"scrollpercent":true},"bookmark":{"enable":false,"color":"#222","save":"auto"},"fancybox":false,"mediumzoom":false,"lazyload":false,"pangu":false,"comments":{"style":"tabs","active":null,"storage":true,"lazyload":false,"nav":null},"algolia":{"hits":{"per_page":10},"labels":{"input_placeholder":"Search for Posts","hits_empty":"We didn't find any results for the search: ${query}","hits_stats":"${hits} results found in ${time} ms"}},"localsearch":{"enable":true,"trigger":"auto","top_n_per_article":1,"unescape":false,"preload":false},"motion":{"enable":true,"async":false,"transition":{"post_block":"fadeIn","post_header":"slideDownIn","post_body":"slideDownIn","coll_header":"slideLeftIn","sidebar":"slideUpIn"}},"path":"search.xml"};
+  </script>
+
+  <meta name="description" content="Anima 提示詞與美學控制研究系列  Anima 提示詞的階段性認知：關於 tag、自然語言與模型理解 （本篇） Anima 提示詞結構技術指南：依模型卡與公開說明重建的 Prompt 構成方法 Anima 美學標籤的技術定位與解讀邊界   副標題：依模型卡與公開說明重建的 Prompt 構成方法 摘要本文聚焦於 Anima 模型卡中與提示詞設計直接相關的訊息，目的不在重新討論模型定位，而在於">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Anima 提示詞研究系列（二）：提示詞結構技術指南（依模型卡重建的構成方法）">
+<meta property="og:url" content="http://example.com/2026/12/06/anima-series-02-prompt-structure-guide/index.html">
+<meta property="og:site_name" content="re-forest 的部落格">
+<meta property="og:description" content="Anima 提示詞與美學控制研究系列  Anima 提示詞的階段性認知：關於 tag、自然語言與模型理解 （本篇） Anima 提示詞結構技術指南：依模型卡與公開說明重建的 Prompt 構成方法 Anima 美學標籤的技術定位與解讀邊界   副標題：依模型卡與公開說明重建的 Prompt 構成方法 摘要本文聚焦於 Anima 模型卡中與提示詞設計直接相關的訊息，目的不在重新討論模型定位，而在於">
+<meta property="og:locale" content="zh_TW">
+<meta property="article:published_time" content="2026-12-06T11:25:00.000Z">
+<meta property="article:modified_time" content="2026-12-06T11:31:01.368Z">
+<meta property="article:author" content="re-forest">
+<meta property="article:tag" content="Anima">
+<meta property="article:tag" content="Prompt Engineering">
+<meta property="article:tag" content="Text-to-Image">
+<meta property="article:tag" content="Danbooru Tags">
+<meta name="twitter:card" content="summary">
+
+<link rel="canonical" href="http://example.com/2026/12/06/anima-series-02-prompt-structure-guide/">
+
+
+<script id="page-configurations">
+  // https://hexo.io/docs/variables.html
+  CONFIG.page = {
+    sidebar: "",
+    isHome : false,
+    isPost : true,
+    lang   : 'zh-TW'
+  };
+</script>
+
+  <title>Anima 提示詞研究系列（二）：提示詞結構技術指南（依模型卡重建的構成方法） | re-forest 的部落格</title>
+  
+
+
+
+
+
+
+  <noscript>
+  <style>
+  .use-motion .brand,
+  .use-motion .menu-item,
+  .sidebar-inner,
+  .use-motion .post-block,
+  .use-motion .pagination,
+  .use-motion .comments,
+  .use-motion .post-header,
+  .use-motion .post-body,
+  .use-motion .collection-header { opacity: initial; }
+
+  .use-motion .site-title,
+  .use-motion .site-subtitle {
+    opacity: initial;
+    top: initial;
+  }
+
+  .use-motion .logo-line-before i { left: initial; }
+  .use-motion .logo-line-after i { right: initial; }
+  </style>
+</noscript>
+
+</head>
+
+<body itemscope itemtype="http://schema.org/WebPage">
+  <div class="container use-motion">
+    <div class="headband"></div>
+
+    <header class="header" itemscope itemtype="http://schema.org/WPHeader">
+      <div class="header-inner"><div class="site-brand-container">
+  <div class="site-nav-toggle">
+    <div class="toggle" aria-label="切換導航欄">
+      <span class="toggle-line toggle-line-first"></span>
+      <span class="toggle-line toggle-line-middle"></span>
+      <span class="toggle-line toggle-line-last"></span>
+    </div>
+  </div>
+
+  <div class="site-meta">
+
+    <a href="/" class="brand" rel="start">
+      <span class="logo-line-before"><i></i></span>
+      <h1 class="site-title">re-forest 的部落格</h1>
+      <span class="logo-line-after"><i></i></span>
+    </a>
+  </div>
+
+  <div class="site-nav-right">
+    <div class="toggle popup-trigger">
+        <i class="fa fa-search fa-fw fa-lg"></i>
+    </div>
+  </div>
+</div>
+
+
+
+
+<nav class="site-nav">
+  <ul id="menu" class="main-menu menu">
+        <li class="menu-item menu-item-home">
+
+    <a href="/" rel="section"><i class="fa fa-home fa-fw"></i>首頁</a>
+
+  </li>
+        <li class="menu-item menu-item-tags">
+
+    <a href="/tags/" rel="section"><i class="fa fa-tags fa-fw"></i>標籤</a>
+
+  </li>
+        <li class="menu-item menu-item-categories">
+
+    <a href="/categories/" rel="section"><i class="fa fa-th fa-fw"></i>分類</a>
+
+  </li>
+        <li class="menu-item menu-item-archives">
+
+    <a href="/archives/" rel="section"><i class="fa fa-archive fa-fw"></i>歸檔</a>
+
+  </li>
+      <li class="menu-item menu-item-search">
+        <a role="button" class="popup-trigger"><i class="fa fa-search fa-fw"></i>搜尋
+        </a>
+      </li>
+  </ul>
+</nav>
+
+
+
+  <div class="search-pop-overlay">
+    <div class="popup search-popup">
+        <div class="search-header">
+  <span class="search-icon">
+    <i class="fa fa-search"></i>
+  </span>
+  <div class="search-input-container">
+    <input autocomplete="off" autocapitalize="off"
+           placeholder="搜尋..." spellcheck="false"
+           type="search" class="search-input">
+  </div>
+  <span class="popup-btn-close">
+    <i class="fa fa-times-circle"></i>
+  </span>
+</div>
+<div id="search-result">
+  <div id="no-result">
+    <i class="fa fa-spinner fa-pulse fa-5x fa-fw"></i>
+  </div>
+</div>
+
+    </div>
+  </div>
+
+</div>
+    </header>
+
+    
+  <div class="back-to-top">
+    <i class="fa fa-arrow-up"></i>
+    <span>0%</span>
+  </div>
+  <div class="reading-progress-bar"></div>
+
+
+    <main class="main">
+      <div class="main-inner">
+        <div class="content-wrap">
+          
+
+          <div class="content post posts-expand">
+            
+
+    
+  
+  
+  <article itemscope itemtype="http://schema.org/Article" class="post-block" lang="zh-TW">
+    <link itemprop="mainEntityOfPage" href="http://example.com/2026/12/06/anima-series-02-prompt-structure-guide/">
+
+    <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
+      <meta itemprop="image" content="/images/1123.jpg">
+      <meta itemprop="name" content="re-forest">
+      <meta itemprop="description" content="隨手筆記">
+    </span>
+
+    <span hidden itemprop="publisher" itemscope itemtype="http://schema.org/Organization">
+      <meta itemprop="name" content="re-forest 的部落格">
+    </span>
+      <header class="post-header">
+        <h1 class="post-title" itemprop="name headline">
+          Anima 提示詞研究系列（二）：提示詞結構技術指南（依模型卡重建的構成方法）
+        </h1>
+
+        <div class="post-meta">
+            <span class="post-meta-item">
+              <span class="post-meta-item-icon">
+                <i class="far fa-calendar"></i>
+              </span>
+              <span class="post-meta-item-text">發表於</span>
+              
+
+              <time title="創建時間：2026-12-06 19:25:00 / 修改時間：19:31:01" itemprop="dateCreated datePublished" datetime="2026-12-06T19:25:00+08:00">2026-12-06</time>
+            </span>
+            <span class="post-meta-item">
+              <span class="post-meta-item-icon">
+                <i class="far fa-folder"></i>
+              </span>
+              <span class="post-meta-item-text">分類於</span>
+                <span itemprop="about" itemscope itemtype="http://schema.org/Thing">
+                  <a href="/categories/AI-%E7%B9%AA%E5%9C%96/" itemprop="url" rel="index"><span itemprop="name">AI 繪圖</span></a>
+                </span>
+            </span>
+
+          
+
+        </div>
+      </header>
+
+    
+    
+    
+    <div class="post-body" itemprop="articleBody">
+
+      
+        <blockquote>
+<p><strong>Anima 提示詞與美學控制研究系列</strong></p>
+<ol>
+<li><a href="/2026/12/06/anima-series-01-prompt-stage-summary/">Anima 提示詞的階段性認知：關於 tag、自然語言與模型理解</a></li>
+<li><strong>（本篇）</strong> Anima 提示詞結構技術指南：依模型卡與公開說明重建的 Prompt 構成方法</li>
+<li><a href="/2026/12/06/anima-series-03-aesthetic-tags-guide/">Anima 美學標籤的技術定位與解讀邊界</a></li>
+</ol>
+</blockquote>
+<p><em>副標題：依模型卡與公開說明重建的 Prompt 構成方法</em></p>
+<h2 id="摘要"><a href="#摘要" class="headerlink" title="摘要"></a>摘要</h2><p>本文聚焦於 Anima 模型卡中與提示詞設計直接相關的訊息，目的不在重新討論模型定位，而在於說明：若以官方文件與開發者公開補充為依據，Anima 的 prompt 應如何被拆解、理解與實作。[1][2]</p>
+<p>綜合模型卡內容可知，Anima 並非僅依賴單一路徑接收提示訊號。模型訓練同時涉及 Danbooru-style tags、自然語言描述，以及兩者的混合形式；其中，模型卡還明確列出品質／美學標籤、標籤順序與 tag dropout 等使用建議。這些資訊共同指出，Anima 的 prompt 更適合被理解為多層結構，而非單一文字串列。[1]</p>
+<p>本文主張，Anima 的提示詞可實務上拆分為三個功能層次：第一層為<strong>品質／美學控制層</strong>，用於調整輸出整體傾向；第二層為<strong>內容骨架層</strong>，用於固定主體、角色、服裝、姿勢與關鍵物件；第三層為<strong>語義補充層</strong>，用於補足畫面狀態、光線、氣氛與角色互動。此一拆解方式有助於將模型卡中的零散建議轉化為可操作的提示詞設計方法。[1]</p>
+<span id="more"></span>
+
+<hr>
+<h2 id="1-文件目的與依據"><a href="#1-文件目的與依據" class="headerlink" title="1. 文件目的與依據"></a>1. 文件目的與依據</h2><p>本文處理的問題只有一項：在回到官方模型卡的前提下，Anima 的 prompt 應如何構成，才能更符合模型原始訓練邏輯與公開使用建議。</p>
+<p>本文依據主要包括兩類資料：</p>
+<ul>
+<li>模型卡中直接與 prompt 相關的說明 [1]</li>
+<li>開發者於公開討論中對品質標籤等機制的補充說明 [2]</li>
+</ul>
+<p>在這個範圍內，可先抽取出幾項與 prompt 設計最直接相關的訊息：</p>
+<ul>
+<li>模型訓練同時使用 Danbooru-style tags、自然語言描述，以及兩者混合形式 [1]</li>
+<li>Preview2 額外引入 regularization dataset，以改善自然語言理解並保留非動漫知識 [1]</li>
+<li>prompt 可以混用 tags 與自然語言 [1]</li>
+<li>模型卡明確列出兩套品質／美學標籤 [1]</li>
+<li>模型卡明確提供 tag order、tag dropout 與純自然語言描述的基本建議 [1]</li>
+</ul>
+<p>上述資訊的重要性不在於逐條背誦，而在於它們共同說明了一件事：Anima 的 prompt 並不是單純的內容描述，而是由多種不同功能的訊號共同組成。</p>
+<hr>
+<h2 id="2-Anima-提示詞的三層結構"><a href="#2-Anima-提示詞的三層結構" class="headerlink" title="2. Anima 提示詞的三層結構"></a>2. Anima 提示詞的三層結構</h2><p>若將模型卡中的提示訊息重新整理為可操作的結構，可將 Anima 的 prompt 概括為三個層次：</p>
+<ol>
+<li>品質／美學控制層</li>
+<li>內容骨架層</li>
+<li>語義補充層</li>
+</ol>
+<p>這樣的拆分不是模型卡原文的直接章節安排，而是一種基於功能差異的重構。其優點在於：每一層都對應不同類型的控制目標，因此能夠更清楚地說明何者負責調整輸出傾向，何者負責固定畫面元素，何者負責補足語義與場景狀態。</p>
+<p>以功能而言，三層之間的分工如下：</p>
+<ul>
+<li><strong>品質／美學控制層</strong>：處理輸出的整體品質感與美學傾向</li>
+<li><strong>內容骨架層</strong>：處理畫面中可被明確點名且需要穩定控制的內容</li>
+<li><strong>語義補充層</strong>：處理 tags 不易完整表達的狀態、氛圍、光線與互動</li>
+</ul>
+<p>在實作上，這種三層結構並不要求每次都平均使用；其真正的意義在於幫助使用者理解不同訊號的任務邊界，避免將所有控制需求混寫在同一層內。</p>
+<hr>
+<h2 id="3-品質／美學控制層"><a href="#3-品質／美學控制層" class="headerlink" title="3. 品質／美學控制層"></a>3. 品質／美學控制層</h2><h3 id="3-1-定義"><a href="#3-1-定義" class="headerlink" title="3.1 定義"></a>3.1 定義</h3><p>模型卡將品質相關標籤分為兩套：</p>
+<ul>
+<li>人類評分類型標籤，如 <code>masterpiece</code>、<code>best quality</code>、<code>good quality</code></li>
+<li>aesthetic score 類型標籤，如 <code>score_9</code> 至 <code>score_1</code></li>
+</ul>
+<p>模型卡明確指出，這兩套標籤可以單獨使用、混合使用，或完全不使用。這一點具有方法論上的意義：它們不是非正式偏方，也不是社群偶發習慣，而是官方承認的輸入維度。[1]</p>
+<h3 id="3-2-功能"><a href="#3-2-功能" class="headerlink" title="3.2 功能"></a>3.2 功能</h3><p>品質／美學標籤的功能，不在於描述圖中「有什麼」，而在於先行調整模型的輸出傾向。它們不直接對應角色、服裝或物件，而是較接近一種前置控制訊號，用於將生成結果推向特定的品質感、審美方向或分佈區域。</p>
+<p>換言之，<code>1girl</code>、<code>school_uniform</code>、<code>street</code> 這類詞彙屬於內容描述；而 <code>masterpiece</code>、<code>best quality</code>、<code>score_9</code> 這類詞彙，處理的則是內容生成之前的整體風格與輸出偏向。若忽略這一層，使用者就容易把 prompt 誤解為純內容規格，而忽視模型卡已明示的美學控制機制。</p>
+<h3 id="3-3-Optional-不等於無關緊要"><a href="#3-3-Optional-不等於無關緊要" class="headerlink" title="3.3 Optional 不等於無關緊要"></a>3.3 Optional 不等於無關緊要</h3><p>開發者於公開討論中補充指出，quality tags 在訓練時存在隨機 dropout，因此這些標籤屬於 optional。這表示兩件事：[2]</p>
+<ul>
+<li>不使用它們，模型仍然可以正常出圖</li>
+<li>使用它們，則可能提供額外的 aesthetics control 維度</li>
+</ul>
+<p>因此，品質／美學控制層不應被理解為必填欄位，也不應被當作單純裝飾詞。更準確的理解是：它是一個可選但有效的控制層，用來調整整體輸出走向，而不是補充畫面內容。</p>
+<h3 id="3-4-使用層面的結論"><a href="#3-4-使用層面的結論" class="headerlink" title="3.4 使用層面的結論"></a>3.4 使用層面的結論</h3><p>在 Anima 中，品質／美學標籤的主要任務不是增加詞數，而是設定輸出的整體傾向。對於需要明確控制畫面審美分佈、質感或生成方向的使用情境，此層通常應優先被納入考量。</p>
+<hr>
+<h2 id="4-內容骨架層"><a href="#4-內容骨架層" class="headerlink" title="4. 內容骨架層"></a>4. 內容骨架層</h2><h3 id="4-1-模型卡的直接依據"><a href="#4-1-模型卡的直接依據" class="headerlink" title="4.1 模型卡的直接依據"></a>4.1 模型卡的直接依據</h3><p>模型卡對內容標籤最具體的提示，是 tag order：</p>
+<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">[quality/meta/year/safety tags] [1girl/1boy/1other etc] [character] [series] [artist] [general tags]</span><br></pre></td></tr></table></figure>
+
+<p>這段說明的價值，不只在於提供推薦順序，更在於揭示內容標籤內部也具有層級性與功能分工。</p>
+<h3 id="4-2-內容骨架層的組成"><a href="#4-2-內容骨架層的組成" class="headerlink" title="4.2 內容骨架層的組成"></a>4.2 內容骨架層的組成</h3><p>依照這一順序，內容骨架層可理解為以下幾類訊號：</p>
+<ul>
+<li>主體數量與類型，如 <code>1girl</code>、<code>1boy</code></li>
+<li>角色名稱</li>
+<li>角色所屬作品</li>
+<li>藝術家標籤</li>
+<li>一般內容標籤，如外觀、服裝、姿勢、構圖、物件等</li>
+</ul>
+<p>若進一步轉換為實作語言，這一層通常處理的內容包括：</p>
+<ul>
+<li>主體數量與主體類型</li>
+<li>角色身份</li>
+<li>作品來源</li>
+<li>視覺風格參照</li>
+<li>穩定外觀特徵</li>
+<li>服裝特徵</li>
+<li>姿勢與鏡頭構圖</li>
+<li>場景中的主要物件</li>
+</ul>
+<h3 id="4-3-功能"><a href="#4-3-功能" class="headerlink" title="4.3 功能"></a>4.3 功能</h3><p>內容骨架層的功能，在於先固定畫面中那些可以被明確點名、且通常需要較高穩定性的元素。與自然語言相比，tags 在許多具體對應項上往往具有更直接的控制效果，尤其是：</p>
+<ul>
+<li>角色身份</li>
+<li>外觀特徵</li>
+<li>服裝類型</li>
+<li>姿勢</li>
+<li>主要物件</li>
+<li>基本構圖元素</li>
+</ul>
+<p>這也是為何在混合策略中，這一層通常被視為畫面骨架。它不是用來完整敘述整個場景，而是先將使用者最希望穩定命中的內容固定下來。</p>
+<h3 id="4-4-Tag-Dropout-的意義"><a href="#4-4-Tag-Dropout-的意義" class="headerlink" title="4.4 Tag Dropout 的意義"></a>4.4 Tag Dropout 的意義</h3><p>模型卡另有一項關鍵提醒：模型在訓練時使用 random tag dropout，因此「不需要把所有相關 tag 全部寫進 prompt」。[1]</p>
+<p>這一點意味著，內容骨架層並不追求全面列舉。其目標不是將畫面變成一份冗長規格書，而是從眾多可能元素中，挑出真正需要穩定控制的部分。過少的 tags 可能導致角色、服裝、姿勢或物件漂移；過多的 tags 則可能讓 prompt 失去主次，只剩元素堆疊，而削弱畫面整體的可讀性與狀態感。</p>
+<h3 id="4-5-使用層面的結論"><a href="#4-5-使用層面的結論" class="headerlink" title="4.5 使用層面的結論"></a>4.5 使用層面的結論</h3><p>在 Anima 中，內容骨架層最重要的任務，是為畫面建立一個可辨識、可控且相對穩定的結構基礎。這一層應聚焦於「需要被命中」的內容，而非「所有可能相關」的內容。</p>
+<hr>
+<h2 id="5-語義補充層"><a href="#5-語義補充層" class="headerlink" title="5. 語義補充層"></a>5. 語義補充層</h2><h3 id="5-1-模型卡的直接依據"><a href="#5-1-模型卡的直接依據" class="headerlink" title="5.1 模型卡的直接依據"></a>5.1 模型卡的直接依據</h3><p>模型卡對自然語言描述提出了兩項重要建議：[1]</p>
+<ul>
+<li>若使用純自然語言，描述應更完整，最好至少兩句</li>
+<li>應先命名角色，再描述其基本外觀；尤其在多角色情況下，僅列角色名稱而不補充描述，模型可能產生混淆</li>
+</ul>
+<p>這些建議顯示，自然語言在 Anima 中並非附屬功能，也不只是將 prompt 寫得更像人話。它實際承擔的是語義組織與場景補全的任務。</p>
+<h3 id="5-2-功能"><a href="#5-2-功能" class="headerlink" title="5.2 功能"></a>5.2 功能</h3><p>與內容骨架層相比，語義補充層更適合處理以下問題：</p>
+<ul>
+<li>畫面正處於何種狀態</li>
+<li>光線如何作用於人物或環境</li>
+<li>場景的情緒與氛圍為何</li>
+<li>背景與主體之間是否形成互動</li>
+<li>多角色如何在敘事與空間上被區分</li>
+</ul>
+<p>換言之，內容骨架層負責說明「畫面裡有什麼」，語義補充層則負責說明「這些元素當下如何存在、如何被感知，以及彼此如何發生關係」。</p>
+<h3 id="5-3-為何純自然語言需要更完整"><a href="#5-3-為何純自然語言需要更完整" class="headerlink" title="5.3 為何純自然語言需要更完整"></a>5.3 為何純自然語言需要更完整</h3><p>若完全不依賴 tags，而改用純自然語言，模型所接收的控制訊號會從離散標籤轉為連續描述。在這種情況下，描述長度與語義完整性便變得重要。模型卡建議至少兩句，正是因為單一句簡短描述通常不足以同時交代角色、場景、狀態與關係。</p>
+<p>因此，自然語言主導的策略並非不能使用，而是要求更高的敘述密度與明確性。</p>
+<h3 id="5-4-使用層面的結論"><a href="#5-4-使用層面的結論" class="headerlink" title="5.4 使用層面的結論"></a>5.4 使用層面的結論</h3><p>語義補充層的價值，在於把內容骨架層難以充分表達的狀態訊號補足，讓畫面不只是元素集合，而是具有時間感、光線感、空氣感與互動性的完整場景。</p>
+<hr>
+<h2 id="6-兩種常用提示詞策略"><a href="#6-兩種常用提示詞策略" class="headerlink" title="6. 兩種常用提示詞策略"></a>6. 兩種常用提示詞策略</h2><p>根據上述三層結構，Anima 的 prompt 實作大致可收斂為兩種常見策略。</p>
+<h3 id="6-1-混合式策略：內容標籤為主，自然語言為輔"><a href="#6-1-混合式策略：內容標籤為主，自然語言為輔" class="headerlink" title="6.1 混合式策略：內容標籤為主，自然語言為輔"></a>6.1 混合式策略：內容標籤為主，自然語言為輔</h3><p>這是最常見、也通常較穩定的寫法。其基本順序為：</p>
+<ol>
+<li>先用品質／美學標籤決定輸出傾向</li>
+<li>再用內容標籤固定角色、服裝、姿勢與主要物件</li>
+<li>最後以自然語言補足畫面狀態、光線、氣氛與互動</li>
+</ol>
+<p>這種策略的優點在於控制點清楚，特別適合需要穩定控制具體元素的情境，例如：</p>
+<ul>
+<li>特定角色外觀</li>
+<li>固定服裝設定</li>
+<li>明確姿勢或鏡頭構圖</li>
+<li>場景中的關鍵物件</li>
+</ul>
+<p>其限制也同樣清楚：若過度依賴 tags，畫面容易只剩下結構與元素，而缺乏狀態與氣氛；若自然語言只是重複前面已寫過的 tags，則只會形成冗餘，無法有效增加控制力。</p>
+<h3 id="6-2-自然語言主導策略"><a href="#6-2-自然語言主導策略" class="headerlink" title="6.2 自然語言主導策略"></a>6.2 自然語言主導策略</h3><p>第二種策略，是以自然語言描述為主。模型卡已明確指出，這條路徑是被支持的，但前提是描述必須更完整，且至少達到基本句數與語義密度。[1]</p>
+<p>這種策略較適合以下情況：</p>
+<ul>
+<li>強調場景情境與敘事感</li>
+<li>強調光線、空氣感與情緒氛圍</li>
+<li>角色與背景之間存在較多互動</li>
+<li>使用者希望先建立整體場景狀態，而非逐項固定元素</li>
+</ul>
+<p>但此策略也有明確邊界。自然語言可以改善訊號組織與補充語義，卻不能替模型補上原本就沒有學穩的概念。若某個概念本身抽象、罕見，或不在模型較穩定的理解範圍內，將其寫得更長、更自然，並不保證模型就能準確生成。</p>
+<h3 id="6-3-策略選擇原則"><a href="#6-3-策略選擇原則" class="headerlink" title="6.3 策略選擇原則"></a>6.3 策略選擇原則</h3><p>兩種策略並不存在絕對高低之分，其差異主要在於控制目標不同：</p>
+<ul>
+<li>若重點是具體元素的穩定命中，混合式策略通常更有效</li>
+<li>若重點是整體場景狀態與敘事感，自然語言主導策略可能更合適</li>
+</ul>
+<p>因此，真正的問題不在於哪種方法更高級，而在於使用者想控制的是「可點名的內容」，還是「整體畫面狀態」。</p>
+<hr>
+<h2 id="7-實作範例"><a href="#7-實作範例" class="headerlink" title="7. 實作範例"></a>7. 實作範例</h2><p>若將上述原則壓縮為最實際的流程，一條典型的 Anima prompt 可大致按照以下順序構成：</p>
+<ol>
+<li>決定是否加入品質／美學標籤，以及採用哪一套標籤</li>
+<li>用內容標籤固定角色、服裝、姿勢、物件與場景骨架</li>
+<li>以自然語言補足光線、氣氛、動態與互動</li>
+</ol>
+<p>例如，若目標畫面為「一名角色站在黃昏街道上，氣氛安靜，風感輕微」，則較合理的寫法通常不是只用 tags，也不是完全改成自然語言，而是採用分層混合方式。</p>
+<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">masterpiece, best quality, 1girl, standing, long_hair, school_uniform, looking_at_viewer, street, dusk, a girl standing quietly on a street at dusk, soft evening light falling across the road as a light breeze moves through her hair.</span><br></pre></td></tr></table></figure>
+
+<p>此例可拆解如下：</p>
+<ul>
+<li><code>masterpiece, best quality</code><ul>
+<li>對應品質／美學控制層</li>
+<li>用於調整整體輸出傾向</li>
+</ul>
+</li>
+<li><code>1girl, standing, long_hair, school_uniform, looking_at_viewer, street, dusk</code><ul>
+<li>對應內容骨架層</li>
+<li>固定主體類型、姿勢、外觀、服裝與場景基礎元素</li>
+</ul>
+</li>
+<li><code>a girl standing quietly on a street at dusk, soft evening light falling across the road as a light breeze moves through her hair.</code><ul>
+<li>對應語義補充層</li>
+<li>補足安靜氛圍、黃昏光線與微風吹動頭髮的狀態感</li>
+</ul>
+</li>
+</ul>
+<p>此範例的目的，不是宣稱這是一條最優 prompt，而是示範三層訊號如何在同一條提示詞中分工合作。</p>
+<hr>
+<h2 id="8-限制與常見誤解"><a href="#8-限制與常見誤解" class="headerlink" title="8. 限制與常見誤解"></a>8. 限制與常見誤解</h2><h3 id="8-1-誤解一：品質標籤只是裝飾"><a href="#8-1-誤解一：品質標籤只是裝飾" class="headerlink" title="8.1 誤解一：品質標籤只是裝飾"></a>8.1 誤解一：品質標籤只是裝飾</h3><p>錯誤。模型卡已明確列出品質／美學標籤，作者也進一步說明其作為可選控制維度的地位。它們不是必填，但也不是純裝飾。其功能在於影響輸出整體傾向，而非描述內容本身。</p>
+<h3 id="8-2-誤解二：內容標籤越多越穩"><a href="#8-2-誤解二：內容標籤越多越穩" class="headerlink" title="8.2 誤解二：內容標籤越多越穩"></a>8.2 誤解二：內容標籤越多越穩</h3><p>不完全正確。由於模型訓練時存在 tag dropout，內容標籤的重點在於選擇真正重要的控制點，而非窮盡式列舉。過量標籤可能造成結構失焦與語義冗餘。</p>
+<h3 id="8-3-誤解三：自然語言可以取代一切內容控制"><a href="#8-3-誤解三：自然語言可以取代一切內容控制" class="headerlink" title="8.3 誤解三：自然語言可以取代一切內容控制"></a>8.3 誤解三：自然語言可以取代一切內容控制</h3><p>不正確。自然語言擅長補足場景狀態、光線、氛圍與互動，但無法保證取代 tags 在具體元素控制上的穩定性，尤其當目標是角色身份、外觀或服裝細節時。</p>
+<h3 id="8-4-誤解四：更長的自然語言一定更有效"><a href="#8-4-誤解四：更長的自然語言一定更有效" class="headerlink" title="8.4 誤解四：更長的自然語言一定更有效"></a>8.4 誤解四：更長的自然語言一定更有效</h3><p>不正確。更完整的描述有助於純自然語言策略，但不代表任何概念只要寫得更長就會被模型更好理解。若概念本身不在模型較穩定的表徵範圍內，描述增長並不必然帶來更準確的生成結果。</p>
+<hr>
+<h2 id="9-實務準則"><a href="#9-實務準則" class="headerlink" title="9. 實務準則"></a>9. 實務準則</h2><p>若將本文壓縮為可直接採用的操作原則，可整理為以下幾點：</p>
+<ul>
+<li>將 Anima 的 prompt 視為多層訊號結構，而非單一描述句</li>
+<li>將品質／美學標籤視為第一層可選控制項，用於調整整體輸出傾向</li>
+<li>將內容標籤集中在真正需要穩定命中的元素上，而非全面列舉所有細節</li>
+<li>將自然語言用於補足畫面狀態、光線、氣氛與元素互動，而非重複既有 tags</li>
+<li>在需要高穩定控制時優先採用混合式策略；在需要強情境與敘事時再提高自然語言比重</li>
+<li>不將自然語言誤認為萬能補償機制；它能改善表達方式，但不能補出模型原本未穩定掌握的概念</li>
+</ul>
+<hr>
+<h2 id="結論"><a href="#結論" class="headerlink" title="結論"></a>結論</h2><p>若僅依據模型卡與開發者公開補充來理解 Anima 的 prompt 設計，可至少確立以下幾點：[1][2]</p>
+<ul>
+<li>Anima 的 prompt 並非單一路徑，而是允許多層訊號共存</li>
+<li>品質／美學標籤構成了可選但有效的第一層控制維度</li>
+<li>內容標籤的核心任務是固定畫面骨架</li>
+<li>自然語言的核心任務是補足語義、狀態、氣氛與互動</li>
+<li>不同提示策略的差異，不在高低，而在控制目標與模型理解邊界</li>
+</ul>
+<p>因此，Anima 的 prompt 更適合被理解為一種分層控制結構：先以品質／美學訊號設定輸出傾向，再以內容標籤固定可辨識元素，最後以自然語言建立場景狀態與感知連續性。下一篇<a href="/2026/12/06/anima-series-03-aesthetic-tags-guide/">〈Anima 美學標籤的技術定位與解讀邊界〉</a>將更進一步拆解第一層「美學標籤」的技術機制、社群爭議與實測觀察。</p>
+<hr>
+<h2 id="參考來源"><a href="#參考來源" class="headerlink" title="參考來源"></a>參考來源</h2><ol>
+<li>Hugging Face, <code>circlestone-labs/Anima</code> model card（內容涵蓋訓練資料形式、品質／美學標籤、tag order、tag dropout 與自然語言描述建議）：<a target="_blank" rel="noopener" href="https://huggingface.co/circlestone-labs/Anima">https://huggingface.co/circlestone-labs/Anima</a></li>
+<li><code>tdrussell</code>, Hugging Face Discussions <code>#32</code>（公開補充 quality tags 在訓練時的 dropout 設定，並說明其作為可選 aesthetics control 維度的角色）：<a target="_blank" rel="noopener" href="https://huggingface.co/circlestone-labs/Anima/discussions/32">https://huggingface.co/circlestone-labs/Anima/discussions/32</a></li>
+</ol>
+
+    </div>
+
+    
+    
+    
+
+      <footer class="post-footer">
+          <div class="post-tags">
+              <a href="/tags/Anima/" rel="tag"># Anima</a>
+              <a href="/tags/Prompt-Engineering/" rel="tag"># Prompt Engineering</a>
+              <a href="/tags/Text-to-Image/" rel="tag"># Text-to-Image</a>
+              <a href="/tags/Danbooru-Tags/" rel="tag"># Danbooru Tags</a>
+          </div>
+
+        
+
+
+        
+    <div class="post-nav">
+      <div class="post-nav-item">
+    <a href="/2026/12/06/anima-series-01-prompt-stage-summary/" rel="prev" title="Anima 提示詞研究系列（一）：階段性認知——關於 Tag、自然語言與模型理解">
+      <i class="fa fa-chevron-left"></i> Anima 提示詞研究系列（一）：階段性認知——關於 Tag、自然語言與模型理解
+    </a></div>
+      <div class="post-nav-item">
+    <a href="/2026/12/06/anima-series-03-aesthetic-tags-guide/" rel="next" title="Anima 提示詞研究系列（三）：美學標籤的技術定位與解讀邊界">
+      Anima 提示詞研究系列（三）：美學標籤的技術定位與解讀邊界 <i class="fa fa-chevron-right"></i>
+    </a></div>
+    </div>
+      </footer>
+    
+  </article>
+  
+  
+  
+
+
+
+          </div>
+          
+
+<script>
+  window.addEventListener('tabs:register', () => {
+    let { activeClass } = CONFIG.comments;
+    if (CONFIG.comments.storage) {
+      activeClass = localStorage.getItem('comments_active') || activeClass;
+    }
+    if (activeClass) {
+      let activeTab = document.querySelector(`a[href="#comment-${activeClass}"]`);
+      if (activeTab) {
+        activeTab.click();
+      }
+    }
+  });
+  if (CONFIG.comments.storage) {
+    window.addEventListener('tabs:click', event => {
+      if (!event.target.matches('.tabs-comment .tab-content .tab-pane')) return;
+      let commentClass = event.target.classList[1];
+      localStorage.setItem('comments_active', commentClass);
+    });
+  }
+</script>
+
+        </div>
+          
+  
+  <div class="toggle sidebar-toggle">
+    <span class="toggle-line toggle-line-first"></span>
+    <span class="toggle-line toggle-line-middle"></span>
+    <span class="toggle-line toggle-line-last"></span>
+  </div>
+
+  <aside class="sidebar">
+    <div class="sidebar-inner">
+
+      <ul class="sidebar-nav motion-element">
+        <li class="sidebar-nav-toc">
+          文章目錄
+        </li>
+        <li class="sidebar-nav-overview">
+          本站概要
+        </li>
+      </ul>
+
+      <!--noindex-->
+      <div class="post-toc-wrap sidebar-panel">
+          <div class="post-toc motion-element"><ol class="nav"><li class="nav-item nav-level-2"><a class="nav-link" href="#%E6%91%98%E8%A6%81"><span class="nav-number">1.</span> <span class="nav-text">摘要</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#1-%E6%96%87%E4%BB%B6%E7%9B%AE%E7%9A%84%E8%88%87%E4%BE%9D%E6%93%9A"><span class="nav-number">2.</span> <span class="nav-text">1. 文件目的與依據</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#2-Anima-%E6%8F%90%E7%A4%BA%E8%A9%9E%E7%9A%84%E4%B8%89%E5%B1%A4%E7%B5%90%E6%A7%8B"><span class="nav-number">3.</span> <span class="nav-text">2. Anima 提示詞的三層結構</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#3-%E5%93%81%E8%B3%AA%EF%BC%8F%E7%BE%8E%E5%AD%B8%E6%8E%A7%E5%88%B6%E5%B1%A4"><span class="nav-number">4.</span> <span class="nav-text">3. 品質／美學控制層</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#3-1-%E5%AE%9A%E7%BE%A9"><span class="nav-number">4.1.</span> <span class="nav-text">3.1 定義</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#3-2-%E5%8A%9F%E8%83%BD"><span class="nav-number">4.2.</span> <span class="nav-text">3.2 功能</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#3-3-Optional-%E4%B8%8D%E7%AD%89%E6%96%BC%E7%84%A1%E9%97%9C%E7%B7%8A%E8%A6%81"><span class="nav-number">4.3.</span> <span class="nav-text">3.3 Optional 不等於無關緊要</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#3-4-%E4%BD%BF%E7%94%A8%E5%B1%A4%E9%9D%A2%E7%9A%84%E7%B5%90%E8%AB%96"><span class="nav-number">4.4.</span> <span class="nav-text">3.4 使用層面的結論</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#4-%E5%85%A7%E5%AE%B9%E9%AA%A8%E6%9E%B6%E5%B1%A4"><span class="nav-number">5.</span> <span class="nav-text">4. 內容骨架層</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#4-1-%E6%A8%A1%E5%9E%8B%E5%8D%A1%E7%9A%84%E7%9B%B4%E6%8E%A5%E4%BE%9D%E6%93%9A"><span class="nav-number">5.1.</span> <span class="nav-text">4.1 模型卡的直接依據</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#4-2-%E5%85%A7%E5%AE%B9%E9%AA%A8%E6%9E%B6%E5%B1%A4%E7%9A%84%E7%B5%84%E6%88%90"><span class="nav-number">5.2.</span> <span class="nav-text">4.2 內容骨架層的組成</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#4-3-%E5%8A%9F%E8%83%BD"><span class="nav-number">5.3.</span> <span class="nav-text">4.3 功能</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#4-4-Tag-Dropout-%E7%9A%84%E6%84%8F%E7%BE%A9"><span class="nav-number">5.4.</span> <span class="nav-text">4.4 Tag Dropout 的意義</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#4-5-%E4%BD%BF%E7%94%A8%E5%B1%A4%E9%9D%A2%E7%9A%84%E7%B5%90%E8%AB%96"><span class="nav-number">5.5.</span> <span class="nav-text">4.5 使用層面的結論</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#5-%E8%AA%9E%E7%BE%A9%E8%A3%9C%E5%85%85%E5%B1%A4"><span class="nav-number">6.</span> <span class="nav-text">5. 語義補充層</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#5-1-%E6%A8%A1%E5%9E%8B%E5%8D%A1%E7%9A%84%E7%9B%B4%E6%8E%A5%E4%BE%9D%E6%93%9A"><span class="nav-number">6.1.</span> <span class="nav-text">5.1 模型卡的直接依據</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#5-2-%E5%8A%9F%E8%83%BD"><span class="nav-number">6.2.</span> <span class="nav-text">5.2 功能</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#5-3-%E7%82%BA%E4%BD%95%E7%B4%94%E8%87%AA%E7%84%B6%E8%AA%9E%E8%A8%80%E9%9C%80%E8%A6%81%E6%9B%B4%E5%AE%8C%E6%95%B4"><span class="nav-number">6.3.</span> <span class="nav-text">5.3 為何純自然語言需要更完整</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#5-4-%E4%BD%BF%E7%94%A8%E5%B1%A4%E9%9D%A2%E7%9A%84%E7%B5%90%E8%AB%96"><span class="nav-number">6.4.</span> <span class="nav-text">5.4 使用層面的結論</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#6-%E5%85%A9%E7%A8%AE%E5%B8%B8%E7%94%A8%E6%8F%90%E7%A4%BA%E8%A9%9E%E7%AD%96%E7%95%A5"><span class="nav-number">7.</span> <span class="nav-text">6. 兩種常用提示詞策略</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#6-1-%E6%B7%B7%E5%90%88%E5%BC%8F%E7%AD%96%E7%95%A5%EF%BC%9A%E5%85%A7%E5%AE%B9%E6%A8%99%E7%B1%A4%E7%82%BA%E4%B8%BB%EF%BC%8C%E8%87%AA%E7%84%B6%E8%AA%9E%E8%A8%80%E7%82%BA%E8%BC%94"><span class="nav-number">7.1.</span> <span class="nav-text">6.1 混合式策略：內容標籤為主，自然語言為輔</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#6-2-%E8%87%AA%E7%84%B6%E8%AA%9E%E8%A8%80%E4%B8%BB%E5%B0%8E%E7%AD%96%E7%95%A5"><span class="nav-number">7.2.</span> <span class="nav-text">6.2 自然語言主導策略</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#6-3-%E7%AD%96%E7%95%A5%E9%81%B8%E6%93%87%E5%8E%9F%E5%89%87"><span class="nav-number">7.3.</span> <span class="nav-text">6.3 策略選擇原則</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#7-%E5%AF%A6%E4%BD%9C%E7%AF%84%E4%BE%8B"><span class="nav-number">8.</span> <span class="nav-text">7. 實作範例</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#8-%E9%99%90%E5%88%B6%E8%88%87%E5%B8%B8%E8%A6%8B%E8%AA%A4%E8%A7%A3"><span class="nav-number">9.</span> <span class="nav-text">8. 限制與常見誤解</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#8-1-%E8%AA%A4%E8%A7%A3%E4%B8%80%EF%BC%9A%E5%93%81%E8%B3%AA%E6%A8%99%E7%B1%A4%E5%8F%AA%E6%98%AF%E8%A3%9D%E9%A3%BE"><span class="nav-number">9.1.</span> <span class="nav-text">8.1 誤解一：品質標籤只是裝飾</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#8-2-%E8%AA%A4%E8%A7%A3%E4%BA%8C%EF%BC%9A%E5%85%A7%E5%AE%B9%E6%A8%99%E7%B1%A4%E8%B6%8A%E5%A4%9A%E8%B6%8A%E7%A9%A9"><span class="nav-number">9.2.</span> <span class="nav-text">8.2 誤解二：內容標籤越多越穩</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#8-3-%E8%AA%A4%E8%A7%A3%E4%B8%89%EF%BC%9A%E8%87%AA%E7%84%B6%E8%AA%9E%E8%A8%80%E5%8F%AF%E4%BB%A5%E5%8F%96%E4%BB%A3%E4%B8%80%E5%88%87%E5%85%A7%E5%AE%B9%E6%8E%A7%E5%88%B6"><span class="nav-number">9.3.</span> <span class="nav-text">8.3 誤解三：自然語言可以取代一切內容控制</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#8-4-%E8%AA%A4%E8%A7%A3%E5%9B%9B%EF%BC%9A%E6%9B%B4%E9%95%B7%E7%9A%84%E8%87%AA%E7%84%B6%E8%AA%9E%E8%A8%80%E4%B8%80%E5%AE%9A%E6%9B%B4%E6%9C%89%E6%95%88"><span class="nav-number">9.4.</span> <span class="nav-text">8.4 誤解四：更長的自然語言一定更有效</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#9-%E5%AF%A6%E5%8B%99%E6%BA%96%E5%89%87"><span class="nav-number">10.</span> <span class="nav-text">9. 實務準則</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E7%B5%90%E8%AB%96"><span class="nav-number">11.</span> <span class="nav-text">結論</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#%E5%8F%83%E8%80%83%E4%BE%86%E6%BA%90"><span class="nav-number">12.</span> <span class="nav-text">參考來源</span></a></li></ol></div>
+      </div>
+      <!--/noindex-->
+
+      <div class="site-overview-wrap sidebar-panel">
+        <div class="site-author motion-element" itemprop="author" itemscope itemtype="http://schema.org/Person">
+    <img class="site-author-image" itemprop="image" alt="re-forest"
+      src="/images/1123.jpg">
+  <p class="site-author-name" itemprop="name">re-forest</p>
+  <div class="site-description" itemprop="description">隨手筆記</div>
+</div>
+<div class="site-state-wrap motion-element">
+  <nav class="site-state">
+      <div class="site-state-item site-state-posts">
+          <a href="/archives/">
+        
+          <span class="site-state-item-count">21</span>
+          <span class="site-state-item-name">文章</span>
+        </a>
+      </div>
+      <div class="site-state-item site-state-categories">
+            <a href="/categories/">
+          
+        <span class="site-state-item-count">8</span>
+        <span class="site-state-item-name">分類</span></a>
+      </div>
+      <div class="site-state-item site-state-tags">
+            <a href="/tags/">
+          
+        <span class="site-state-item-count">27</span>
+        <span class="site-state-item-name">標籤</span></a>
+      </div>
+  </nav>
+</div>
+  <div class="links-of-author motion-element">
+      <span class="links-of-author-item">
+        <a href="https://github.com/re-forest" title="GitHub → https:&#x2F;&#x2F;github.com&#x2F;re-forest" rel="noopener" target="_blank"><i class="fab fa-github fa-fw"></i>GitHub</a>
+      </span>
+      <span class="links-of-author-item">
+        <a href="https://twitter.com/betaghost1" title="Twitter → https:&#x2F;&#x2F;twitter.com&#x2F;betaghost1" rel="noopener" target="_blank"><i class="fab fa-twitter fa-fw"></i>Twitter</a>
+      </span>
+  </div>
+
+
+
+      </div>
+
+    </div>
+  </aside>
+  <div id="sidebar-dimmer"></div>
+
+
+      </div>
+    </main>
+
+    <footer class="footer">
+      <div class="footer-inner">
+        
+
+        
+
+<div class="copyright">
+  
+  &copy; 
+  <span itemprop="copyrightYear">2026</span>
+  <span class="with-love">
+    <i class="fa fa-heart"></i>
+  </span>
+  <span class="author" itemprop="copyrightHolder">re-forest</span>
+</div>
+  <div class="powered-by">由 <a href="https://hexo.io/" class="theme-link" rel="noopener" target="_blank">Hexo</a> & <a href="https://pisces.theme-next.org/" class="theme-link" rel="noopener" target="_blank">NexT.Pisces</a> 強力驅動
+  </div>
+
+        
+
+
+
+
+
+
+
+
+      </div>
+    </footer>
+  </div>
+
+  
+  <script src="/lib/anime.min.js"></script>
+  <script src="/lib/velocity/velocity.min.js"></script>
+  <script src="/lib/velocity/velocity.ui.min.js"></script>
+
+<script src="/js/utils.js"></script>
+
+<script src="/js/motion.js"></script>
+
+
+<script src="/js/schemes/pisces.js"></script>
+
+
+<script src="/js/next-boot.js"></script>
+
+
+
+
+  
+
+
+
+
+  
+<script src="/js/local-search.js"></script>
+
+
+
+
+
+
+
+
+
+
+
+
+
+  
+
+  
+
+</body>
+</html>
